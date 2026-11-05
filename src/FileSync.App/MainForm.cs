@@ -1,0 +1,313 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
+using FileSync.Core;
+
+namespace FileSync.App;
+
+internal sealed class MainForm : Form
+{
+    private const int MaxLogLines = 2000;
+
+    private readonly SyncManager _manager;
+    private readonly AppSettings _settings;
+    private readonly Action _saveAndApply;
+    private readonly ConcurrentQueue<LogEntry> _pendingLog = new();
+    private readonly List<string> _logLines = [];
+
+    private readonly ListView _list;
+    private readonly TextBox _logBox;
+    private readonly CheckBox _startWithWindows;
+    private readonly ToolStripButton _editButton, _removeButton, _syncButton, _pauseButton, _approveButton;
+    private readonly ToolStripDropDownButton _openButton;
+    private readonly System.Windows.Forms.Timer _logTimer;
+
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool ExitRequested { get; set; }
+    public event Action? HiddenToTray;
+
+    public MainForm(SyncManager manager, AppSettings settings, FileLog log, Action saveAndApply)
+    {
+        _manager = manager;
+        _settings = settings;
+        _saveAndApply = saveAndApply;
+
+        Text = "FileSync - drive mirror";
+        Icon = TrayIcons.InSync;
+        StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(1100, 650);
+        MinimumSize = new Size(700, 400);
+        Font = new Font("Segoe UI", 9f);
+
+        // ---- toolbar ----
+        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 4, 6, 4), ImageScalingSize = new Size(16, 16) };
+        var addButton = new ToolStripButton("Add pair...", null, (_, _) => AddPair());
+        _editButton = new ToolStripButton("Edit...", null, (_, _) => EditSelected());
+        _removeButton = new ToolStripButton("Remove", null, (_, _) => RemoveSelected());
+        _syncButton = new ToolStripButton("Sync now", null, (_, _) => Selected()?.SyncNow()) { ToolTipText = "Run a full comparison now" };
+        _pauseButton = new ToolStripButton("Pause", null, (_, _) => TogglePause());
+        _approveButton = new ToolStripButton("Approve deletions", null, (_, _) => ApproveSelected())
+        {
+            ToolTipText = "Continue a sync that was stopped because it would remove a large part of the backup",
+            ForeColor = Color.DarkOrange,
+        };
+        _openButton = new ToolStripDropDownButton("Open");
+        _openButton.DropDownItems.Add("Source folder", null, (_, _) => OpenFolder(Selected()?.Pair.SourcePath));
+        _openButton.DropDownItems.Add("Backup folder", null, (_, _) => OpenFolder(Selected()?.Pair.DestinationPath));
+        _openButton.DropDownItems.Add("Trash (deleted && overwritten files)", null, (_, _) => OpenFolder(Selected()?.TrashRoot));
+        var logsButton = new ToolStripButton("Logs", null, (_, _) => OpenFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync", "logs")));
+        toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton]);
+
+        // ---- pair list ----
+        _list = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            MultiSelect = false,
+            HideSelection = false,
+            ShowItemToolTips = true,
+        };
+        _list.Columns.Add("Name", 160);
+        _list.Columns.Add("Source", 200);
+        _list.Columns.Add("Backup", 200);
+        _list.Columns.Add("State", 100);
+        _list.Columns.Add("Status", 300);
+        _list.Columns.Add("Last full scan", 130);
+        _list.SelectedIndexChanged += (_, _) => UpdateButtons();
+        _list.DoubleClick += (_, _) => EditSelected();
+
+        // ---- log ----
+        _logBox = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            Font = new Font("Consolas", 9f),
+            BackColor = SystemColors.Window,
+        };
+        var logLabel = new Label { Text = "Activity", Dock = DockStyle.Top, Height = 22, Padding = new Padding(2, 4, 0, 0), Font = new Font(Font, FontStyle.Bold) };
+
+        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 220 };
+        split.Panel1.Controls.Add(_list);
+        split.Panel2.Controls.Add(_logBox);
+        split.Panel2.Controls.Add(logLabel);
+
+        // ---- footer ----
+        _startWithWindows = new CheckBox
+        {
+            Text = "Start FileSync when I sign in to Windows (runs in the system tray)",
+            AutoSize = true,
+            Checked = _settings.StartWithWindows,
+            Location = new Point(8, 8),
+        };
+        _startWithWindows.CheckedChanged += (_, _) =>
+        {
+            _settings.StartWithWindows = _startWithWindows.Checked;
+            _saveAndApply();
+        };
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 36 };
+        footer.Controls.Add(_startWithWindows);
+
+        Controls.Add(split);
+        Controls.Add(footer);
+        Controls.Add(toolbar);
+
+        log.EntryWritten += entry => _pendingLog.Enqueue(entry);
+        _logTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        _logTimer.Tick += (_, _) => FlushLog();
+        _logTimer.Start();
+
+        RefreshPairs();
+    }
+
+    /// <summary>Called from the UI thread by TrayContext when any pair's status changes.</summary>
+    public void RefreshPairs()
+    {
+        var selectedId = Selected()?.Pair.Id;
+        _list.BeginUpdate();
+        try
+        {
+            while (_list.Items.Count > _manager.Syncers.Count) _list.Items.RemoveAt(_list.Items.Count - 1);
+            for (var i = 0; i < _manager.Syncers.Count; i++)
+            {
+                var syncer = _manager.Syncers[i];
+                string[] values =
+                [
+                    syncer.Pair.ToString(),
+                    syncer.Pair.SourcePath,
+                    syncer.Pair.DestinationPath,
+                    StateLabel(syncer.State),
+                    syncer.StatusText,
+                    syncer.LastFullSync?.ToString("yyyy-MM-dd HH:mm") ?? "",
+                ];
+
+                ListViewItem item;
+                if (i < _list.Items.Count)
+                {
+                    item = _list.Items[i];
+                    for (var c = 0; c < values.Length; c++)
+                        if (item.SubItems[c].Text != values[c]) item.SubItems[c].Text = values[c];
+                }
+                else
+                {
+                    item = new ListViewItem(values) { UseItemStyleForSubItems = true };
+                    _list.Items.Add(item);
+                }
+                item.Tag = syncer.Pair.Id;
+                item.ToolTipText = syncer.StatusText;
+                item.ForeColor = StateColor(syncer.State);
+                item.Selected = syncer.Pair.Id == selectedId;
+            }
+            if (selectedId == null && _list.Items.Count > 0) _list.Items[0].Selected = true;
+        }
+        finally
+        {
+            _list.EndUpdate();
+        }
+        UpdateButtons();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!ExitRequested && e.CloseReason == CloseReason.UserClosing)
+        {
+            // Closing the window keeps syncing in the tray; exit from the tray menu.
+            e.Cancel = true;
+            Hide();
+            HiddenToTray?.Invoke();
+            return;
+        }
+        _logTimer.Stop();
+        base.OnFormClosing(e);
+    }
+
+    // ---- actions ---------------------------------------------------------------------------
+
+    private void AddPair()
+    {
+        using var dialog = new PairEditForm(new SyncPair(), _settings.Pairs, isNew: true);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        _settings.Pairs.Add(dialog.Result);
+        _saveAndApply();
+    }
+
+    private void EditSelected()
+    {
+        var syncer = Selected();
+        if (syncer == null) return;
+        var index = _settings.Pairs.FindIndex(p => p.Id == syncer.Pair.Id);
+        if (index < 0) return;
+
+        using var dialog = new PairEditForm(_settings.Pairs[index].Clone(), _settings.Pairs, isNew: false);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        _settings.Pairs[index] = dialog.Result;
+        _saveAndApply();
+    }
+
+    private void RemoveSelected()
+    {
+        var syncer = Selected();
+        if (syncer == null) return;
+        var answer = MessageBox.Show(this,
+            $"Stop syncing '{syncer.Pair}'?\n\nNothing is deleted: the files already in the backup stay where they are.",
+            "Remove pair", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return;
+        _settings.Pairs.RemoveAll(p => p.Id == syncer.Pair.Id);
+        _saveAndApply();
+    }
+
+    private void TogglePause()
+    {
+        var syncer = Selected();
+        if (syncer == null) return;
+        if (syncer.IsPaused) syncer.Resume();
+        else syncer.Pause();
+        UpdateButtons();
+    }
+
+    private void ApproveSelected()
+    {
+        var syncer = Selected();
+        if (syncer == null || syncer.State != PairState.SafetyStop) return;
+        var days = syncer.Pair.TrashRetentionDays;
+        var answer = MessageBox.Show(this,
+            $"{syncer.StatusText}\n\nSource: {syncer.Pair.SourcePath}\nBackup: {syncer.Pair.DestinationPath}\n\n" +
+            (days > 0
+                ? $"Removed files are moved to the backup's trash folder and kept for {days} day(s)."
+                : "Trash is turned off for this pair: removed files are deleted permanently.") +
+            "\n\nMake the backup match the source?",
+            "Approve deletions", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes) syncer.ApproveDeletions();
+    }
+
+    private void OpenFolder(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        if (!Directory.Exists(path))
+        {
+            MessageBox.Show(this, $"Folder does not exist (yet):\n{path}", "FileSync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+    }
+
+    // ---- helpers ---------------------------------------------------------------------------
+
+    private PairSyncer? Selected() =>
+        _list.SelectedItems.Count > 0 && _list.SelectedItems[0].Tag is Guid id ? _manager.Find(id) : null;
+
+    private void UpdateButtons()
+    {
+        var syncer = Selected();
+        var has = syncer != null;
+        var running = has && syncer!.Pair.Enabled;
+        _editButton.Enabled = _removeButton.Enabled = _openButton.Enabled = has;
+        _syncButton.Enabled = running && !syncer!.IsPaused;
+        _pauseButton.Enabled = running;
+        _pauseButton.Text = has && syncer!.IsPaused ? "Resume" : "Pause";
+        _approveButton.Visible = has && syncer!.State == PairState.SafetyStop;
+    }
+
+    private void FlushLog()
+    {
+        if (_pendingLog.IsEmpty) return;
+        var added = new List<string>();
+        while (_pendingLog.TryDequeue(out var entry)) added.Add(entry.ToString());
+
+        _logLines.AddRange(added);
+        if (_logLines.Count > MaxLogLines)
+        {
+            _logLines.RemoveRange(0, _logLines.Count - MaxLogLines);
+            _logBox.Text = string.Join(Environment.NewLine, _logLines) + Environment.NewLine;
+        }
+        else
+        {
+            _logBox.AppendText(string.Join(Environment.NewLine, added) + Environment.NewLine);
+        }
+        _logBox.SelectionStart = _logBox.TextLength;
+        _logBox.ScrollToCaret();
+    }
+
+    private static string StateLabel(PairState state) => state switch
+    {
+        PairState.Idle => "In sync",
+        PairState.Syncing => "Syncing",
+        PairState.Paused => "Paused",
+        PairState.Unavailable => "Unavailable",
+        PairState.SafetyStop => "SAFETY STOP",
+        PairState.Error => "Error",
+        PairState.Disabled => "Disabled",
+        _ => "Stopped",
+    };
+
+    private static Color StateColor(PairState state) => state switch
+    {
+        PairState.Idle => Color.FromArgb(30, 120, 50),
+        PairState.Syncing => Color.FromArgb(20, 90, 170),
+        PairState.SafetyStop or PairState.Error or PairState.Unavailable => Color.FromArgb(190, 80, 0),
+        _ => SystemColors.GrayText,
+    };
+}

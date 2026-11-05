@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>FileSync</AssemblyName>
+    <RootNamespace>FileSync.App</RootNamespace>
+    <ApplicationIcon>FileSync.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>FileSync</Product>
+    <Description>Real-time one-way folder mirror for local drives</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FileSync.Core\FileSync.Core.csproj" />
+  </ItemGroup>
+</Project>

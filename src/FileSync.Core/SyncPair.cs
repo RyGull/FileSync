@@ -1,0 +1,46 @@
+namespace FileSync.Core;
+
+public sealed class SyncPair
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string SourcePath { get; set; } = "";
+    public string DestinationPath { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Days to keep deleted/overwritten files in the destination trash. 0 = delete permanently.</summary>
+    public int TrashRetentionDays { get; set; } = 30;
+
+    /// <summary>Minutes between full source/destination comparisons that catch anything the watcher missed.</summary>
+    public int FullScanIntervalMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// A full scan that would remove more than this percentage of the destination's files pauses and waits
+    /// for approval. Protects against a wrong or empty drive being mounted at the source path. 0 = disabled.
+    /// </summary>
+    public int MassDeleteSafetyPercent { get; set; } = 50;
+
+    /// <summary>Wildcard patterns. A pattern without a slash matches any file/folder name; with a slash it matches the relative path.</summary>
+    public List<string> Exclusions { get; set; } = ["Thumbs.db", "~$*"];
+
+    public SyncPair Clone() => new()
+    {
+        Id = Id,
+        Name = Name,
+        SourcePath = SourcePath,
+        DestinationPath = DestinationPath,
+        Enabled = Enabled,
+        TrashRetentionDays = TrashRetentionDays,
+        FullScanIntervalMinutes = FullScanIntervalMinutes,
+        MassDeleteSafetyPercent = MassDeleteSafetyPercent,
+        Exclusions = [.. Exclusions],
+    };
+
+    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? $"{SourcePath} -> {DestinationPath}" : Name;
+}
+
+public sealed class AppSettings
+{
+    public List<SyncPair> Pairs { get; set; } = [];
+    public bool StartWithWindows { get; set; } = true;
+}
