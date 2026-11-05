@@ -400,3 +400,17 @@ public class ValidatorTests
         Assert.False(windowsStyle.IsExcluded(Path.Combine("Games", "Steam", "saves", "x.sav")));
     }
 }
+
+public class AnchoredPatternTests
+{
+    [Fact]
+    public void Leading_backslash_anchors_to_the_source_root()
+    {
+        var f = new PathFilter([@"\Movies", @"\Private\Vault"]);
+        Assert.True(f.IsExcluded("Movies"));
+        Assert.True(f.IsExcluded(Path.Combine("Movies", "film.mkv")));
+        Assert.False(f.IsExcluded(Path.Combine("Backup", "Movies")));
+        Assert.True(f.IsExcluded(Path.Combine("Private", "Vault")));
+        Assert.False(f.IsExcluded("Vault"));
+    }
+}

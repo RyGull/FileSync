@@ -77,13 +77,16 @@ internal sealed class PairEditForm : Form
         };
         Row("Safety stop above:", WithHint(_safetyPercent, "% of the backup removed in one scan (0 = off)"));
         Row("Skip files larger than:", WithHint(_maxSizeGb, "GB - e.g. VeraCrypt containers (0 = no limit)"));
-        Row("Exclude:", _exclusions, fill: true);
+        var choose = new Button { Text = "Choose...", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+        choose.Click += (_, _) => ChooseExclusions();
+        Row("Exclude:", _exclusions, choose, fill: true);
         Row("", new Label
         {
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
-            Text = "One pattern per line. * and ? wildcards. A name (Thumbs.db, *.tmp, node_modules) matches anywhere;\n" +
-                   "a path (Projects\\*\\bin) matches from the source root. Recycle Bin and System Volume Information are always skipped.",
+            Text = "Click Choose... to tick/untick files and folders, or type one pattern per line (* and ? wildcards).\n" +
+                   "A name (Thumbs.db, *.tmp) matches anywhere; a path (\\Private\\Vault, Projects\\*\\bin) matches from the source root.\n" +
+                   "Excluded items are left alone on BOTH drives. Recycle Bin and System Volume Information are always skipped.",
         });
         Row("", _enabled);
 
@@ -112,6 +115,21 @@ internal sealed class PairEditForm : Form
         _maxSizeGb.Value = Math.Clamp(Math.Round(pair.MaxFileSizeMB / 1024m, 1), 0, 100_000);
         _exclusions.Text = string.Join(Environment.NewLine, pair.Exclusions);
         _enabled.Checked = pair.Enabled;
+    }
+
+    private void ChooseExclusions()
+    {
+        var source = _source.Text.Trim();
+        if (source.Length == 0 || !Directory.Exists(source))
+        {
+            MessageBox.Show(this, "Choose an existing source folder first.", "Choose what to sync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var current = _exclusions.Lines.Select(l => l.Trim()).Where(l => l.Length > 0);
+        using var picker = new ExclusionPickerForm(PathUtil.Normalize(source), current, (long)Math.Round(_maxSizeGb.Value * 1024m));
+        if (picker.ShowDialog(this) == DialogResult.OK)
+            _exclusions.Lines = [.. picker.Result];
     }
 
     private Button BrowseButton(TextBox target, string description)

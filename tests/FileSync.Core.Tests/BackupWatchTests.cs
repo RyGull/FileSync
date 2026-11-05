@@ -108,3 +108,31 @@ public class BackupWatchTests : IDisposable
         Assert.Empty(_t.TrashFiles());
     }
 }
+
+public class ExcludedOnBothSidesTests : IDisposable
+{
+    private readonly TempTree _t = new();
+
+    public void Dispose() => _t.Dispose();
+
+    private static string Sep(string p) => p.Replace('/', Path.DirectorySeparatorChar);
+
+    [Fact]
+    public void Same_named_folder_with_different_contents_is_left_alone_on_both_drives()
+    {
+        TempTree.Write(_t.Src(Sep("123/source-only.txt")), "s");
+        TempTree.Write(_t.Dst(Sep("123/backup-only.txt")), "b");
+        TempTree.Write(_t.Src("normal.txt"), "n");
+        var pair = new SyncPair { SourcePath = _t.Source, DestinationPath = _t.Destination, Exclusions = [@"\123"] };
+
+        new MirrorEngine(pair, NullLog.Instance).FullSync(false, default);
+        var engine = new MirrorEngine(pair, NullLog.Instance);
+        engine.ApplyChanges([new(ChangeKind.Created, Sep("123/source-only.txt")), new(ChangeKind.Created, Sep("123/backup-only.txt"))], false, default);
+
+        Assert.True(File.Exists(_t.Dst("normal.txt")));
+        Assert.False(File.Exists(_t.Dst(Sep("123/source-only.txt"))));
+        Assert.True(File.Exists(_t.Dst(Sep("123/backup-only.txt"))));
+        Assert.Empty(_t.TrashFiles());
+        Assert.True(engine.IsInSync(Sep("123/backup-only.txt"))); // the backup watcher ignores it too
+    }
+}

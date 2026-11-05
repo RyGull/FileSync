@@ -6,7 +6,20 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
-## [1.6.0] - 2026-11-05
+## [1.7.0] - 2026-11-05
+
+### Added
+- **Choose...** button next to a pair's exclusion list. It opens a tick-box tree of the source: untick a file or folder to
+  exclude it (a folder takes everything inside it), tick it again to include it. Folders load as you expand them.
+  Items excluded by a typed pattern, the size limit or a built-in rule show greyed out, with the reason on hover.
+- Exclusions starting with `\` are anchored to the source root: `\123` excludes only the top-level `123` folder, not every
+  `123` folder anywhere. The tree writes these for you.
+
+### Notes
+- Exclusions apply to **both** drives: an excluded path is never copied from the source, and anything at that path on the backup
+  is never trashed, overwritten or "repaired". Two different folders with the same path on each drive are both left as they are.
+
+
 
 ### Added
 - **The backup is now watched too**, so changes made directly on the backup drive are repaired within seconds instead of at

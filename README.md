@@ -62,8 +62,10 @@ You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\D
 ## Skipping files
 
 Per pair, in **Edit...**:
+- **Choose...:** a tick-box tree of the source. Untick files or folders to exclude them.
 - **Exclude:** one pattern per line. `Thumbs.db`, `*.tmp`, `node_modules` and `Vault` match that name anywhere.
-  `Private\Vault` or `Projects\*\bin` match a path relative to the source root (no drive letter).
+  `\Private\Vault` or `Projects\*\bin` match a path relative to the source root (no drive letter); a leading `\` makes
+  even a single name match only at the top, e.g. `\123`.
 - **Skip files larger than ___ GB:** for huge files such as VeraCrypt containers. Over-limit files are never copied, and any copy
   already on the backup is never removed or overwritten.
 
