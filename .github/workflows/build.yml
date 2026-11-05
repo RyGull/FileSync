@@ -33,6 +33,16 @@ jobs:
       - name: Publish
         run: dotnet publish src/FileSync.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 
+      - name: Verify exe version info
+        # The installer compares FileVersionInfo of the installed exe to decide on upgrades, so it must be stamped.
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $info = (Get-Item publish/FileSync.exe).VersionInfo
+          Write-Host "FileVersion=$($info.FileVersion) ProductVersion=$($info.ProductVersion)"
+          if (-not "$($info.ProductVersion)".StartsWith($env:VERSION)) { throw "FileSync.exe ProductVersion '$($info.ProductVersion)' does not match $env:VERSION" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: FileSync-${{ steps.version.outputs.version }}-win-x64
