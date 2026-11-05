@@ -29,6 +29,9 @@ public sealed class SyncPair
     /// </summary>
     public bool RequiresPreview { get; set; }
 
+    /// <summary>Files larger than this are skipped on both sides (never copied, never removed). 0 = no limit.</summary>
+    public long MaxFileSizeMB { get; set; }
+
     public SyncPair Clone() => new()
     {
         Id = Id,
@@ -41,6 +44,7 @@ public sealed class SyncPair
         MassDeleteSafetyPercent = MassDeleteSafetyPercent,
         Exclusions = [.. Exclusions],
         RequiresPreview = RequiresPreview,
+        MaxFileSizeMB = MaxFileSizeMB,
     };
 
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? $"{SourcePath} -> {DestinationPath}" : Name;

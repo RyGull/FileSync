@@ -6,7 +6,18 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
-## [1.3.0] - 2026-11-05
+## [1.4.0] - 2026-11-05
+
+### Added
+- Per-pair **Skip files larger than ___ GB** setting (0 = no limit, the default). Meant for things like VeraCrypt containers that
+  are too big to mirror. Over-limit files are left alone on both drives:
+  - never copied from the source;
+  - never moved to trash or overwritten on the backup, even if the source copy is deleted;
+  - if a file grows past the limit, the older, smaller copy already on the backup is kept.
+
+  The preview and the scan summary in the activity log show how many files were skipped.
+
+
 
 ### Added
 - Live progress while syncing: files done of total, GB copied of total, percentage, speed and time left, plus the file being copied.

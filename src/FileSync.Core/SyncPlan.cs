@@ -28,6 +28,7 @@ public sealed class SyncPlan
     public long RemoveBytes { get; private set; }
     public int UnlistedCopies { get; private set; }
     public int DirectoriesToCreate { get; set; }
+    public int SkippedTooLarge { get; set; }
     public int LeftoverTempFiles { get; set; }
 
     public bool HasChanges => CopyCount + UpdateCount + RemoveFiles + DirectoriesToCreate > 0 || _actions.Any(a => a.Kind == PlanActionKind.Remove);

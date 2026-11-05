@@ -52,6 +52,19 @@ You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\D
 - **Comparison** uses size plus last-modified time, the same approach as robocopy. Files are copied to a temp name and then swapped in, so a crash never leaves a half-written file in place of a good backup copy.
 - **Not followed:** junctions and symbolic links. Never touched on either side: `$RECYCLE.BIN`, `System Volume Information`, `pagefile.sys`, `hiberfil.sys`, `swapfile.sys`.
 
+## Skipping files
+
+Per pair, in **Edit...**:
+- **Exclude:** one pattern per line. `Thumbs.db`, `*.tmp`, `node_modules` and `Vault` match that name anywhere.
+  `Private\Vault` or `Projects\*\bin` match a path relative to the source root (no drive letter).
+- **Skip files larger than ___ GB:** for huge files such as VeraCrypt containers. Over-limit files are never copied, and any copy
+  already on the backup is never removed or overwritten.
+
+Skipped and excluded files are ignored on **both** drives, so anything of theirs already on the backup stays as it is.
+
+**VeraCrypt note:** if you *do* want containers backed up, untick **Preserve modification timestamp of file containers** in
+VeraCrypt's Preferences. Otherwise a container's date never changes, and FileSync (like most backup tools) can't tell it was edited.
+
 ## Safety
 
 A live mirror copies mistakes as faithfully as it copies good changes. These guards keep it from turning a problem on the source into a problem on the backup:

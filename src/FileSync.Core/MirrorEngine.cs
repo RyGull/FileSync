@@ -20,13 +20,16 @@ public sealed class SyncResult
     public int Removed;
     public int Moved;
     public int FilesScanned;
+    /// <summary>Files left alone because they are over the pair's size limit.</summary>
+    public int SkippedTooLarge;
     public long BytesCopied;
     public List<(string Path, string Error)> Failures { get; } = [];
 
     public bool HasChanges => Copied + Updated + Removed + Moved > 0;
 
     public override string ToString() =>
-        $"{Copied} copied, {Updated} updated, {Moved} moved/renamed, {Removed} removed, {Failures.Count} error(s)";
+        $"{Copied} copied, {Updated} updated, {Moved} moved/renamed, {Removed} removed, {Failures.Count} error(s)" +
+        (SkippedTooLarge > 0 ? $", {SkippedTooLarge} over the size limit skipped" : "");
 }
 
 /// <summary>
@@ -49,6 +52,7 @@ public sealed class MirrorEngine
 
     private readonly SyncPair _pair;
     private readonly PathFilter _filter;
+    private readonly long _maxFileSize;
     private readonly ILog _log;
     private readonly Func<DateTime> _now;
     private readonly string _name;
@@ -73,6 +77,7 @@ public sealed class MirrorEngine
         _now = now ?? (() => DateTime.Now);
         _name = pair.ToString();
         _filter = new PathFilter(pair.Exclusions);
+        _maxFileSize = Math.Max(0, pair.MaxFileSizeMB) * (1L << 20);
         SourceRoot = PathUtil.Normalize(pair.SourcePath);
         DestinationRoot = PathUtil.Normalize(pair.DestinationPath);
         TrashRoot = Path.Combine(DestinationRoot, PathFilter.TrashFolderName);
@@ -117,7 +122,7 @@ public sealed class MirrorEngine
                         "Check the source drive is the right one, then click 'Approve deletions' to continue.");
             }
 
-            var result = new SyncResult { FilesScanned = plan.FilesScanned };
+            var result = new SyncResult { FilesScanned = plan.FilesScanned, SkippedTooLarge = plan.SkippedTooLarge };
             if (plan.HasWork)
             {
                 Progress.BeginCopy(plan.CopyCount + plan.UpdateCount, plan.CopyBytes + plan.UpdateBytes);
@@ -242,6 +247,7 @@ public sealed class MirrorEngine
             _plan = null;
         }
         plan.FilesScanned = result.FilesScanned;
+        plan.SkippedTooLarge = result.SkippedTooLarge;
         plan.Errors.AddRange(result.Failures);
         return plan;
     }
@@ -275,7 +281,9 @@ public sealed class MirrorEngine
         var src = SrcPath(rel);
         if (File.Exists(src))
         {
-            SyncFile(rel, new FileInfo(src), result);
+            var info = new FileInfo(src);
+            if (TooLarge(info)) result.SkippedTooLarge++;
+            else SyncFile(rel, info, result);
         }
         else if (Directory.Exists(src))
         {
@@ -292,6 +300,10 @@ public sealed class MirrorEngine
             // path. Removing it here would trash the file only for the folder rename to copy it back.
             var parent = Path.GetDirectoryName(rel);
             if (!string.IsNullOrEmpty(parent) && !Directory.Exists(SrcPath(parent))) return;
+
+            // Over-limit files on the backup are not managed: never removed.
+            var dst = DstPath(rel);
+            if (File.Exists(dst) && TooLarge(new FileInfo(dst))) return;
 
             RemoveFromDestination(rel, result, overwrite: false);
         }
@@ -342,6 +354,13 @@ public sealed class MirrorEngine
             }
             else if (entry is FileInfo file)
             {
+                // Over the size limit: skipped. The name stays in sourceNames, so an older, smaller copy on the
+                // backup is kept rather than treated as deleted.
+                if (TooLarge(file))
+                {
+                    result.SkippedTooLarge++;
+                    continue;
+                }
                 result.FilesScanned++;
                 Progress.FileScanned();
                 Try(childRel, result, () => SyncFile(childRel, file, result));
@@ -377,6 +396,7 @@ public sealed class MirrorEngine
 
             var childRel = Join(rel, entry.Name);
             if (_filter.IsExcluded(childRel) || sourceNames.Contains(entry.Name)) continue;
+            if (entry is FileInfo destinationFile && TooLarge(destinationFile)) continue;
 
             Try(childRel, result, () => RemoveFromDestination(childRel, result, overwrite: false));
         }
@@ -665,6 +685,8 @@ public sealed class MirrorEngine
             File.SetAttributes(file, FileAttributes.Normal);
         Directory.Delete(path, recursive: true);
     }
+
+    private bool TooLarge(FileInfo file) => _maxFileSize > 0 && file.Length > _maxFileSize;
 
     private static bool IsReparsePoint(string path)
     {

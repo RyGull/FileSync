@@ -14,6 +14,7 @@ internal sealed class PairEditForm : Form
     private readonly NumericUpDown _retention = new() { Minimum = 0, Maximum = 3650, Width = 80 };
     private readonly NumericUpDown _scanInterval = new() { Minimum = 1, Maximum = 1440, Width = 80 };
     private readonly NumericUpDown _safetyPercent = new() { Minimum = 0, Maximum = 100, Width = 80 };
+    private readonly NumericUpDown _maxSizeGb = new() { Minimum = 0, Maximum = 100_000, DecimalPlaces = 1, Increment = 0.5m, Width = 80 };
     private readonly TextBox _exclusions = new() { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true };
     private readonly CheckBox _enabled = new() { Text = "Enabled", AutoSize = true };
 
@@ -63,6 +64,7 @@ internal sealed class PairEditForm : Form
         Row("Keep deleted files:", WithHint(_retention, "days in the backup's .filesync-trash folder (0 = delete permanently)"));
         Row("Full re-scan every:", WithHint(_scanInterval, "minutes (catches anything the live watcher missed)"));
         Row("Safety stop above:", WithHint(_safetyPercent, "% of the backup removed in one scan (0 = off)"));
+        Row("Skip files larger than:", WithHint(_maxSizeGb, "GB - e.g. VeraCrypt containers (0 = no limit)"));
         Row("Exclude:", _exclusions, fill: true);
         Row("", new Label
         {
@@ -91,6 +93,7 @@ internal sealed class PairEditForm : Form
         _retention.Value = Math.Clamp(pair.TrashRetentionDays, 0, 3650);
         _scanInterval.Value = Math.Clamp(pair.FullScanIntervalMinutes, 1, 1440);
         _safetyPercent.Value = Math.Clamp(pair.MassDeleteSafetyPercent, 0, 100);
+        _maxSizeGb.Value = Math.Clamp(Math.Round(pair.MaxFileSizeMB / 1024m, 1), 0, 100_000);
         _exclusions.Text = string.Join(Environment.NewLine, pair.Exclusions);
         _enabled.Checked = pair.Enabled;
     }
@@ -121,6 +124,7 @@ internal sealed class PairEditForm : Form
         candidate.TrashRetentionDays = (int)_retention.Value;
         candidate.FullScanIntervalMinutes = (int)_scanInterval.Value;
         candidate.MassDeleteSafetyPercent = (int)_safetyPercent.Value;
+        candidate.MaxFileSizeMB = (long)Math.Round(_maxSizeGb.Value * 1024m);
         candidate.Exclusions = [.. _exclusions.Lines.Select(l => l.Trim()).Where(l => l.Length > 0)];
         candidate.Enabled = _enabled.Checked;
 
@@ -156,6 +160,7 @@ internal sealed class PairEditForm : Form
         _pair.TrashRetentionDays = candidate.TrashRetentionDays;
         _pair.FullScanIntervalMinutes = candidate.FullScanIntervalMinutes;
         _pair.MassDeleteSafetyPercent = candidate.MassDeleteSafetyPercent;
+        _pair.MaxFileSizeMB = candidate.MaxFileSizeMB;
         _pair.Exclusions = candidate.Exclusions;
         _pair.Enabled = candidate.Enabled;
         _pair.RequiresPreview = candidate.RequiresPreview;

@@ -25,7 +25,9 @@ internal sealed class PreviewForm : Form
         Padding = new Padding(10);
 
         // ---- summary ----
-        var summary = new Label { Dock = DockStyle.Top, AutoSize = false, Height = 128, Text = BuildSummary(pair) };
+        var summaryText = BuildSummary(pair);
+        var summaryLines = summaryText.Split('\n').Length;
+        var summary = new Label { Dock = DockStyle.Top, AutoSize = false, Height = (summaryLines + 1) * Font.Height, Text = summaryText };
         if (plan.SourceEmpty || (plan.RemovePercent > pair.MassDeleteSafetyPercent && pair.MassDeleteSafetyPercent > 0 && plan.RemoveFiles >= 100))
             summary.ForeColor = Theme.Warning;
 
@@ -92,6 +94,7 @@ internal sealed class PreviewForm : Form
         if (p.SourceEmpty) sb.AppendLine("WARNING: the source is empty. Approving will empty the backup.");
         else if (p.RemovePercent > pair.MassDeleteSafetyPercent && pair.MassDeleteSafetyPercent > 0 && p.RemoveFiles >= 100) sb.AppendLine("WARNING: most of the backup would be removed. Check that you picked the right source and backup.");
         if (p.DirectoriesToCreate > 0) sb.AppendLine($"   • Create {p.DirectoriesToCreate:N0} folder(s)");
+        if (p.SkippedTooLarge > 0) sb.AppendLine($"   • Skip {p.SkippedTooLarge:N0} file(s) over the {Format.Bytes(pair.MaxFileSizeMB << 20)} size limit (never copied or removed)");
         if (p.UnlistedCopies > 0) sb.AppendLine($"Only the first {SyncPlan.MaxListedCopies:N0} copies are listed below; all {p.CopyCount:N0} will be copied.");
         if (p.Errors.Count > 0) sb.AppendLine($"{p.Errors.Count:N0} item(s) could not be read and are skipped (see the log).");
         if (!p.HasChanges) sb.AppendLine("The backup already matches the source.");

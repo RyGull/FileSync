@@ -68,6 +68,7 @@ public static class SyncPairValidator
         if (pair.TrashRetentionDays < 0) errors.Add("Trash retention cannot be negative.");
         if (pair.FullScanIntervalMinutes < 1) errors.Add("Full scan interval must be at least 1 minute.");
         if (pair.MassDeleteSafetyPercent is < 0 or > 100) errors.Add("Safety percentage must be between 0 and 100.");
+        if (pair.MaxFileSizeMB < 0) errors.Add("Size limit cannot be negative.");
 
         return errors;
     }
