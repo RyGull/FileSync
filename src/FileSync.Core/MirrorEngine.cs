@@ -52,6 +52,9 @@ public sealed class MirrorEngine
     private readonly Func<DateTime> _now;
     private readonly string _name;
 
+    /// <summary>Non-null while Preview runs: operations are recorded here instead of touching the disk.</summary>
+    private SyncPlan? _plan;
+
     public string SourceRoot { get; }
     public string DestinationRoot { get; }
     public string TrashRoot { get; }
@@ -165,6 +168,34 @@ public sealed class MirrorEngine
         return result;
     }
 
+    /// <summary>
+    /// Read-only scan: returns everything FullSync would do, without changing anything on either drive.
+    /// </summary>
+    public SyncPlan Preview(CancellationToken ct)
+    {
+        EnsureRootsAvailable();
+        var plan = new SyncPlan
+        {
+            CreatedAt = DateTime.Now,
+            TrashRetentionDays = _pair.TrashRetentionDays,
+            SourceEmpty = IsSourceEmptyButBackupNot(),
+        };
+        var result = new SyncResult();
+        _plan = plan;
+        try
+        {
+            MirrorDirectory("", result, removals: null, ct);
+        }
+        finally
+        {
+            _plan = null;
+        }
+        plan.FilesScanned = result.FilesScanned;
+        plan.Errors.AddRange(result.Failures);
+        plan.Sort();
+        return plan;
+    }
+
     public void PurgeTrash()
     {
         if (!Directory.Exists(TrashRoot)) return;
@@ -232,7 +263,7 @@ public sealed class MirrorEngine
         if (rel.Length > 0)
         {
             if (File.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
-            if (!Directory.Exists(dst)) Directory.CreateDirectory(dst);
+            if (_plan == null && !Directory.Exists(dst)) Directory.CreateDirectory(dst);
         }
 
         var sourceNames = new HashSet<string>(PathUtil.Comparer);
@@ -263,7 +294,10 @@ public sealed class MirrorEngine
         List<FileSystemInfo> destinationEntries;
         try
         {
-            destinationEntries = [.. new DirectoryInfo(dst).EnumerateFileSystemInfos("*", ListOptions)];
+            // In a preview the backup folder may not exist yet (or is still a file); treat it as empty.
+            destinationEntries = _plan != null && !Directory.Exists(dst)
+                ? []
+                : [.. new DirectoryInfo(dst).EnumerateFileSystemInfos("*", ListOptions)];
         }
         catch (Exception ex) when (IsIoError(ex))
         {
@@ -276,7 +310,7 @@ public sealed class MirrorEngine
             if (entry is FileInfo && PathFilter.IsTempFile(entry.Name))
             {
                 // Left over from an interrupted copy.
-                Try(Join(rel, entry.Name), result, () => ForceDelete(entry.FullName, isDirectory: false));
+                if (_plan == null) Try(Join(rel, entry.Name), result, () => ForceDelete(entry.FullName, isDirectory: false));
                 continue;
             }
 
@@ -301,6 +335,12 @@ public sealed class MirrorEngine
 
     private void CopyFile(string rel, FileInfo source, bool replacing, SyncResult result)
     {
+        if (_plan != null)
+        {
+            _plan.Add(new PlanAction(replacing ? PlanActionKind.Update : PlanActionKind.Copy, rel, source.Length, 1, IsDirectory: false));
+            return;
+        }
+
         var dst = DstPath(rel);
         var tmp = dst + PathFilter.TempSuffix;
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
@@ -348,6 +388,13 @@ public sealed class MirrorEngine
         var dst = DstPath(rel);
         var isDirectory = Directory.Exists(dst);
         if (!isDirectory && !File.Exists(dst)) return;
+
+        if (_plan != null)
+        {
+            var (files, bytes) = MeasureEntry(dst, isDirectory);
+            _plan.Add(new PlanAction(PlanActionKind.Remove, rel, bytes, files, isDirectory));
+            return;
+        }
 
         if (_pair.TrashRetentionDays <= 0)
         {
@@ -446,13 +493,31 @@ public sealed class MirrorEngine
 
     // ---- helpers ---------------------------------------------------------------------------
 
-    private void CheckSourceNotEmpty()
+    private bool IsSourceEmptyButBackupNot()
     {
         bool HasEntries(string root) =>
             Directory.EnumerateFileSystemEntries(root, "*", ListOptions)
                 .Any(e => !_filter.IsExcluded(Path.GetFileName(e)) && !PathFilter.IsTempFile(Path.GetFileName(e)));
 
-        if (!HasEntries(SourceRoot) && HasEntries(DestinationRoot))
+        return !HasEntries(SourceRoot) && HasEntries(DestinationRoot);
+    }
+
+    private static (int Files, long Bytes) MeasureEntry(string path, bool isDirectory)
+    {
+        if (!isDirectory) return (1, new FileInfo(path).Length);
+        var files = 0;
+        long bytes = 0;
+        foreach (var file in new DirectoryInfo(path).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true }))
+        {
+            files++;
+            bytes += file.Length;
+        }
+        return (files, bytes);
+    }
+
+    private void CheckSourceNotEmpty()
+    {
+        if (IsSourceEmptyButBackupNot())
             throw new SafetyStopException(
                 $"Safety stop: the source {SourceRoot} is empty but the backup is not. " +
                 "If you really emptied the source, click 'Approve deletions'.");

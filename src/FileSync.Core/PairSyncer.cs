@@ -1,6 +1,6 @@
 namespace FileSync.Core;
 
-public enum PairState { Stopped, Disabled, Idle, Syncing, Paused, Unavailable, SafetyStop, Error }
+public enum PairState { Stopped, Disabled, Idle, Syncing, Paused, Unavailable, SafetyStop, Error, ReviewPending }
 
 /// <summary>
 /// Keeps one SyncPair mirrored: a FileSystemWatcher feeds change events into a debounced queue, and a periodic full
@@ -24,6 +24,9 @@ public sealed class PairSyncer : IDisposable
     private bool _fullSyncRequested;
     private bool _allowMassDeleteOnce;
     private bool _paused;
+    private bool _awaitingReview;
+    private bool _previewRequested;
+    private SyncPlan? _plan;
     private DateTime _nextFullSyncUtc;
 
     private FileSystemWatcher? _watcher;
@@ -44,6 +47,9 @@ public sealed class PairSyncer : IDisposable
     public DateTime? LastFullSync { get; private set; }
     public string TrashRoot => _engine.TrashRoot;
 
+    /// <summary>The dry-run waiting for approval (State == ReviewPending), otherwise null.</summary>
+    public SyncPlan? PendingPlan { get { lock (_lock) return _plan; } }
+
     public event Action<PairSyncer>? StatusChanged;
 
     public PairSyncer(SyncPair pair, ILog log)
@@ -52,6 +58,7 @@ public sealed class PairSyncer : IDisposable
         _log = log;
         _name = pair.ToString();
         _engine = new MirrorEngine(pair, log);
+        _awaitingReview = pair.RequiresPreview;
         if (!pair.Enabled) SetState(PairState.Disabled, "Disabled");
     }
 
@@ -59,7 +66,11 @@ public sealed class PairSyncer : IDisposable
     {
         if (!Pair.Enabled || _worker != null) return;
         _cts = new CancellationTokenSource();
-        lock (_lock) _fullSyncRequested = true;
+        lock (_lock)
+        {
+            if (_awaitingReview) _previewRequested = true;
+            else _fullSyncRequested = true;
+        }
         SetState(PairState.Idle, "Starting...");
         _log.Info(_name, $"Started: {_engine.SourceRoot} -> {_engine.DestinationRoot}");
         _worker = Task.Factory.StartNew(() => RunAsync(_cts.Token), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
@@ -79,9 +90,32 @@ public sealed class PairSyncer : IDisposable
         SetState(Pair.Enabled ? PairState.Stopped : PairState.Disabled, Pair.Enabled ? "Stopped" : "Disabled");
     }
 
+    /// <summary>Runs a full scan now, or re-scans the preview if the pair is waiting for review.</summary>
     public void SyncNow()
     {
-        lock (_lock) _fullSyncRequested = true;
+        lock (_lock)
+        {
+            if (_awaitingReview) _previewRequested = true;
+            else _fullSyncRequested = true;
+        }
+        Wake();
+    }
+
+    /// <summary>
+    /// Starts real syncing after the user reviewed the preview. The mass-delete safety stop is skipped for this one
+    /// sync because the user has just seen exactly what will be removed.
+    /// </summary>
+    public void ApprovePlan()
+    {
+        lock (_lock)
+        {
+            if (!_awaitingReview) return;
+            _awaitingReview = false;
+            _plan = null;
+            _allowMassDeleteOnce = true;
+            _fullSyncRequested = true;
+        }
+        _log.Info(_name, "Preview approved by user - starting sync");
         Wake();
     }
 
@@ -109,7 +143,9 @@ public sealed class PairSyncer : IDisposable
         lock (_lock)
         {
             _paused = false;
-            _fullSyncRequested = true; // changes made while paused weren't watched
+            // Changes made while paused weren't watched.
+            if (_awaitingReview) _previewRequested = true;
+            else _fullSyncRequested = true;
         }
         _log.Info(_name, "Resumed");
         Wake();
@@ -162,6 +198,8 @@ public sealed class PairSyncer : IDisposable
         bool allowMassDelete;
         List<ChangeEvent>? batch = null;
 
+        if (DoPreviewWork(now, ct)) return;
+
         lock (_lock)
         {
             if (_paused) return;
@@ -198,6 +236,35 @@ public sealed class PairSyncer : IDisposable
 
         if (fullSync) RunFullSync(allowMassDelete, ct);
         else if (batch != null) RunBatch(batch, ct);
+    }
+
+    /// <summary>While a pair awaits review, the only work is (re)building the preview. Returns true if the pair is awaiting review.</summary>
+    private bool DoPreviewWork(DateTime now, CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            if (!_awaitingReview) return false;
+            if (_paused) return true;
+            var retryDue = _plan == null && State is PairState.Unavailable or PairState.Error && now >= _nextFullSyncUtc;
+            if (!_previewRequested && !retryDue) return true;
+            _previewRequested = false;
+        }
+
+        Guarded(ct, () =>
+        {
+            SetState(PairState.Syncing, "Scanning to preview the first sync (nothing is changed)...");
+            var plan = _engine.Preview(ct);
+            lock (_lock)
+            {
+                if (!_awaitingReview) return; // approved meanwhile
+                _plan = plan;
+            }
+            _log.Info(_name, $"Preview ready: {plan.CopyCount:N0} to copy, {plan.UpdateCount:N0} to update, {plan.RemoveFiles:N0} to move to trash");
+            SetState(PairState.ReviewPending, plan.HasChanges
+                ? $"Review needed: {plan.CopyCount:N0} to copy, {plan.UpdateCount:N0} to update, {plan.RemoveFiles:N0} to remove. Click 'Review changes'."
+                : "Review needed: backup already matches the source. Click 'Review changes' to start syncing.");
+        });
+        return true;
     }
 
     private void RunFullSync(bool allowMassDelete, CancellationToken ct)
@@ -280,7 +347,7 @@ public sealed class PairSyncer : IDisposable
         var next = now + TimeSpan.FromMinutes(1);
         lock (_lock)
         {
-            if (_fullSyncRequested) return TimeSpan.Zero;
+            if (_fullSyncRequested || _previewRequested) return TimeSpan.Zero;
             if (_nextFullSyncUtc < next) next = _nextFullSyncUtc;
             if (_pending.Count > 0)
             {

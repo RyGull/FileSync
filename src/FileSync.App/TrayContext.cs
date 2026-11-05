@@ -114,7 +114,7 @@ internal sealed class TrayContext : ApplicationContext
         _form.RefreshPairs();
         _tray.Icon = TrayIcons.For(syncers);
 
-        var problems = syncers.Count(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable);
+        var problems = syncers.Count(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending);
         var text = problems > 0 ? $"FileSync - {problems} pair(s) need attention"
             : syncers.Any(s => s.State == PairState.Syncing) ? "FileSync - syncing..."
             : $"FileSync - {syncers.Count(s => s.State == PairState.Idle)} pair(s) in sync";
@@ -128,6 +128,10 @@ internal sealed class TrayContext : ApplicationContext
 
             switch (syncer.State)
             {
+                case PairState.ReviewPending:
+                    _tray.ShowBalloonTip(10000, $"{syncer.Pair}: review before first sync",
+                        "Open FileSync and click 'Review changes' to see what will be copied and moved to trash.", ToolTipIcon.Info);
+                    break;
                 case PairState.SafetyStop:
                     _tray.ShowBalloonTip(10000, $"{syncer.Pair}: safety stop", syncer.StatusText, ToolTipIcon.Warning);
                     break;

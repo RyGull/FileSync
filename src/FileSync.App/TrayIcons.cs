@@ -14,7 +14,7 @@ internal static class TrayIcons
     public static Icon For(IReadOnlyList<PairSyncer> syncers)
     {
         var active = syncers.Where(s => s.State is not (PairState.Disabled or PairState.Stopped)).ToList();
-        if (active.Any(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable)) return Attention;
+        if (active.Any(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending)) return Attention;
         if (active.Any(s => s.State == PairState.Syncing)) return Syncing;
         if (active.Count == 0 || active.All(s => s.State == PairState.Paused)) return Paused;
         return InSync;

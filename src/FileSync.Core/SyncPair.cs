@@ -23,6 +23,12 @@ public sealed class SyncPair
     /// <summary>Wildcard patterns. A pattern without a slash matches any file/folder name; with a slash it matches the relative path.</summary>
     public List<string> Exclusions { get; set; } = ["Thumbs.db", "~$*"];
 
+    /// <summary>
+    /// True until the user has reviewed and approved a dry-run of the first sync. Set for new pairs and when the source or
+    /// backup path changes. Defaults to false so pairs saved by older versions keep syncing without a review.
+    /// </summary>
+    public bool RequiresPreview { get; set; }
+
     public SyncPair Clone() => new()
     {
         Id = Id,
@@ -34,6 +40,7 @@ public sealed class SyncPair
         FullScanIntervalMinutes = FullScanIntervalMinutes,
         MassDeleteSafetyPercent = MassDeleteSafetyPercent,
         Exclusions = [.. Exclusions],
+        RequiresPreview = RequiresPreview,
     };
 
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? $"{SourcePath} -> {DestinationPath}" : Name;

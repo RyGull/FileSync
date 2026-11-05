@@ -21,8 +21,9 @@ To upgrade, exit FileSync from the tray, replace `FileSync.exe` and start it aga
 ## Using it
 
 1. Run `FileSync.exe` and click **Add pair...**
-2. Choose the source and the backup location, then click OK. The first full scan copies everything. After that, only changes are copied.
-3. Close the window. FileSync keeps running in the tray (green = in sync, blue = syncing, orange = needs attention, grey = paused). Right-click the tray icon to exit.
+2. Choose the source and the backup location, then click OK. FileSync runs a **read-only preview scan** and the pair shows *Review needed*.
+3. Click **Review changes**. You'll see every file that would be copied, updated (backup's old version goes to trash), or moved to trash because it's only on the backup. Filter or export the list, then click **Approve and start syncing**. Nothing on either drive is touched until you do. The same review happens if you later change a pair's source or backup path.
+4. Close the window. FileSync keeps running in the tray (green = in sync, blue = syncing, orange = needs attention, grey = paused). Right-click the tray icon to exit.
 
 You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\Documents` → `F:\Docs`).
 

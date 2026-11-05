@@ -18,7 +18,7 @@ internal sealed class MainForm : Form
     private readonly ListView _list;
     private readonly TextBox _logBox;
     private readonly CheckBox _startWithWindows;
-    private readonly ToolStripButton _editButton, _removeButton, _syncButton, _pauseButton, _approveButton;
+    private readonly ToolStripButton _editButton, _removeButton, _syncButton, _pauseButton, _approveButton, _reviewButton;
     private readonly ToolStripDropDownButton _openButton;
     private readonly System.Windows.Forms.Timer _logTimer;
 
@@ -51,12 +51,18 @@ internal sealed class MainForm : Form
             ToolTipText = "Continue a sync that was stopped because it would remove a large part of the backup",
             ForeColor = Color.DarkOrange,
         };
+        _reviewButton = new ToolStripButton("Review changes...", null, (_, _) => ReviewSelected())
+        {
+            ToolTipText = "See exactly what the first sync will copy, update and move to trash, then approve it",
+            ForeColor = Color.DarkOrange,
+            Font = new Font(Font, FontStyle.Bold),
+        };
         _openButton = new ToolStripDropDownButton("Open");
         _openButton.DropDownItems.Add("Source folder", null, (_, _) => OpenFolder(Selected()?.Pair.SourcePath));
         _openButton.DropDownItems.Add("Backup folder", null, (_, _) => OpenFolder(Selected()?.Pair.DestinationPath));
         _openButton.DropDownItems.Add("Trash (deleted && overwritten files)", null, (_, _) => OpenFolder(Selected()?.TrashRoot));
         var logsButton = new ToolStripButton("Logs", null, (_, _) => OpenFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync", "logs")));
-        toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton]);
+        toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _reviewButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton]);
 
         // ---- pair list ----
         _list = new ListView
@@ -243,6 +249,30 @@ internal sealed class MainForm : Form
         if (answer == DialogResult.Yes) syncer.ApproveDeletions();
     }
 
+    private void ReviewSelected()
+    {
+        var syncer = Selected();
+        var plan = syncer?.PendingPlan;
+        if (syncer == null || plan == null) return;
+
+        using var dialog = new PreviewForm(syncer.Pair, plan);
+        switch (dialog.ShowDialog(this))
+        {
+            case DialogResult.OK:
+                syncer.ApprovePlan();
+                var settingsPair = _settings.Pairs.FirstOrDefault(p => p.Id == syncer.Pair.Id);
+                if (settingsPair != null)
+                {
+                    settingsPair.RequiresPreview = false;
+                    _saveAndApply();
+                }
+                break;
+            case DialogResult.Retry:
+                syncer.SyncNow();
+                break;
+        }
+    }
+
     private void OpenFolder(string? path)
     {
         if (string.IsNullOrEmpty(path)) return;
@@ -266,6 +296,8 @@ internal sealed class MainForm : Form
         var running = has && syncer!.Pair.Enabled;
         _editButton.Enabled = _removeButton.Enabled = _openButton.Enabled = has;
         _syncButton.Enabled = running && !syncer!.IsPaused;
+        _syncButton.Text = has && syncer!.State == PairState.ReviewPending ? "Re-scan" : "Sync now";
+        _reviewButton.Visible = has && syncer!.State == PairState.ReviewPending && syncer.PendingPlan != null;
         _pauseButton.Enabled = running;
         _pauseButton.Text = has && syncer!.IsPaused ? "Resume" : "Pause";
         _approveButton.Visible = has && syncer!.State == PairState.SafetyStop;
@@ -298,6 +330,7 @@ internal sealed class MainForm : Form
         PairState.Paused => "Paused",
         PairState.Unavailable => "Unavailable",
         PairState.SafetyStop => "SAFETY STOP",
+        PairState.ReviewPending => "Review needed",
         PairState.Error => "Error",
         PairState.Disabled => "Disabled",
         _ => "Stopped",
@@ -307,7 +340,7 @@ internal sealed class MainForm : Form
     {
         PairState.Idle => Color.FromArgb(30, 120, 50),
         PairState.Syncing => Color.FromArgb(20, 90, 170),
-        PairState.SafetyStop or PairState.Error or PairState.Unavailable => Color.FromArgb(190, 80, 0),
+        PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending => Color.FromArgb(190, 80, 0),
         _ => SystemColors.GrayText,
     };
 }

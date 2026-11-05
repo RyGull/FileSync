@@ -5,6 +5,19 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync.exe` attached.
 
+## [1.1.0] - 2026-11-05
+
+### Added
+- Preview / dry run before the first sync of a new pair, or after changing a pair's source or backup path. A read-only scan lists
+  every file that would be copied, updated or moved to trash, with totals and size. Nothing is touched (and live watching is
+  off) until you click **Review changes** -> **Approve and start syncing**. You can filter the list, export it to CSV, or re-scan.
+- "Review needed" state with tray notification.
+
+### Changed
+- The "backup folder is not empty" warning when adding a pair is replaced by the preview.
+- Approving a preview skips the 50% mass-delete safety stop for that one sync, because you have just reviewed the removals.
+- Pairs created by 1.0.0 keep syncing without a preview.
+
 ## [1.0.0] - 2026-11-05
 
 ### Added

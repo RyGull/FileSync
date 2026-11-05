@@ -55,5 +55,11 @@ public sealed class SyncManager(ILog log) : IDisposable
 
     private void OnStatusChanged(PairSyncer syncer) => StatusChanged?.Invoke(syncer);
 
-    private static string Fingerprint(SyncPair pair) => JsonSerializer.Serialize(pair);
+    // RequiresPreview is excluded: approving a preview clears it in settings and must not restart the running syncer.
+    private static string Fingerprint(SyncPair pair)
+    {
+        var copy = pair.Clone();
+        copy.RequiresPreview = false;
+        return JsonSerializer.Serialize(copy);
+    }
 }

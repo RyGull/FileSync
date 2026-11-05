@@ -144,17 +144,11 @@ internal sealed class PairEditForm : Form
             if (answer != DialogResult.Yes) return;
         }
 
-        var destinationChanged = _isNew || !PathUtil.Normalize(_pair.DestinationPath).Equals(candidate.DestinationPath, PathUtil.Comparison);
-        if (destinationChanged && HasUserContent(candidate.DestinationPath))
-        {
-            var answer = MessageBox.Show(this,
-                $"The backup location already contains files:\n{candidate.DestinationPath}\n\n" +
-                "FileSync will make it an exact copy of the source. Anything there that is not in the source will be " +
-                (candidate.TrashRetentionDays > 0 ? $"moved to its .filesync-trash folder (kept {candidate.TrashRetentionDays} days)." : "PERMANENTLY DELETED.") +
-                "\n\nContinue?",
-                "Backup folder is not empty", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
-        }
+        // New or re-pointed pairs start with a read-only preview the user must approve.
+        var pathsChanged = _isNew
+            || !string.Equals(PathUtil.Normalize(_pair.SourcePath), candidate.SourcePath, PathUtil.Comparison)
+            || !string.Equals(PathUtil.Normalize(_pair.DestinationPath), candidate.DestinationPath, PathUtil.Comparison);
+        if (pathsChanged) candidate.RequiresPreview = true;
 
         _pair.Name = candidate.Name;
         _pair.SourcePath = candidate.SourcePath;
@@ -164,21 +158,8 @@ internal sealed class PairEditForm : Form
         _pair.MassDeleteSafetyPercent = candidate.MassDeleteSafetyPercent;
         _pair.Exclusions = candidate.Exclusions;
         _pair.Enabled = candidate.Enabled;
+        _pair.RequiresPreview = candidate.RequiresPreview;
         DialogResult = DialogResult.OK;
         Close();
-    }
-
-    private static bool HasUserContent(string path)
-    {
-        if (!Directory.Exists(path)) return false;
-        var filter = new PathFilter(null);
-        try
-        {
-            return Directory.EnumerateFileSystemEntries(path).Any(e => !filter.IsExcluded(Path.GetFileName(e)));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }

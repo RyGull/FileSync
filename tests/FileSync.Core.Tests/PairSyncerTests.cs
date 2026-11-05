@@ -104,3 +104,52 @@ public class PairSyncerTests : IDisposable
 
     private static string Sep(string p) => p.Replace('/', Path.DirectorySeparatorChar);
 }
+
+public class PairSyncerPreviewTests : IDisposable
+{
+    private readonly TempTree _t = new();
+
+    public void Dispose() => _t.Dispose();
+
+    private static void WaitFor(Func<bool> condition, string what, int timeoutMs = 15000)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            try { if (condition()) return; } catch (IOException) { }
+            Thread.Sleep(50);
+        }
+        Assert.Fail($"Timed out waiting for: {what}");
+    }
+
+    [Fact]
+    public void New_pair_waits_for_review_then_syncs_after_approval()
+    {
+        TempTree.Write(_t.Src("a.txt"), "a");
+        for (var i = 0; i < 150; i++) TempTree.Write(_t.Dst(Path.Combine("extra", $"{i}.txt")), "x");
+
+        var pair = new SyncPair { Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination, RequiresPreview = true };
+        using var syncer = new PairSyncer(pair, NullLog.Instance) { QuietPeriod = TimeSpan.FromMilliseconds(300) };
+        syncer.Start();
+
+        WaitFor(() => syncer.State == PairState.ReviewPending, "preview");
+        var plan = syncer.PendingPlan!;
+        Assert.Equal(1, plan.CopyCount);
+        Assert.Equal(150, plan.RemoveFiles);
+
+        // Nothing happens while waiting, including live changes.
+        TempTree.Write(_t.Src("b.txt"), "b");
+        Thread.Sleep(800);
+        Assert.False(File.Exists(_t.Dst("a.txt")));
+        Assert.False(File.Exists(_t.Dst("b.txt")));
+        Assert.Equal(150, Directory.GetFiles(_t.Dst("extra")).Length);
+
+        // Approval skips the 50% safety stop (the user saw the removals) and turns on live sync.
+        syncer.ApprovePlan();
+        WaitFor(() => syncer.State == PairState.Idle && File.Exists(_t.Dst("b.txt")) && !Directory.Exists(_t.Dst("extra")), "approved sync");
+        Assert.Null(syncer.PendingPlan);
+
+        TempTree.Write(_t.Src("c.txt"), "c");
+        WaitFor(() => File.Exists(_t.Dst("c.txt")), "live sync after approval");
+    }
+}
