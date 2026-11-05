@@ -32,7 +32,8 @@ public sealed class PathFilter
             .ToList();
 
         _namePatterns = [.. BuiltInNames, .. patterns.Where(p => !ContainsSeparator(p))];
-        _pathPatterns = [.. patterns.Where(ContainsSeparator).Select(p => p.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar))];
+        // Path patterns are matched with '/' separators: MatchesSimpleExpression treats '\\' as an escape character.
+        _pathPatterns = [.. patterns.Where(ContainsSeparator).Select(p => p.Replace('\\', '/').Trim('/'))];
     }
 
     public static bool IsTempFile(string name) => name.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase);
@@ -54,13 +55,13 @@ public sealed class PathFilter
         if (_pathPatterns.Length > 0)
         {
             // Match the path and each of its ancestors, so "Projects\bin" also excludes "Projects\bin\x.dll".
-            var current = string.Join(Path.DirectorySeparatorChar, segments);
+            var current = string.Join('/', segments);
             while (current.Length > 0)
             {
                 foreach (var pattern in _pathPatterns)
                     if (FileSystemName.MatchesSimpleExpression(pattern, current, ignoreCase: true))
                         return true;
-                var cut = current.LastIndexOf(Path.DirectorySeparatorChar);
+                var cut = current.LastIndexOf('/');
                 current = cut < 0 ? "" : current[..cut];
             }
         }

@@ -357,5 +357,9 @@ public class ValidatorTests
         Assert.True(f.IsExcluded(Path.Combine("Projects", "App", "obj", "o.bin")));
         Assert.False(f.IsExcluded(Path.Combine("Projects", "App", "src", "o.cs")));
         Assert.True(f.IsExcluded(PathFilter.TrashFolderName));
+
+        var windowsStyle = new PathFilter([@"Games\Steam\*cache*"]);
+        Assert.True(windowsStyle.IsExcluded(Path.Combine("Games", "Steam", "shadercache", "x.bin")));
+        Assert.False(windowsStyle.IsExcluded(Path.Combine("Games", "Steam", "saves", "x.sav")));
     }
 }
