@@ -91,6 +91,7 @@ internal sealed class PreviewForm : Form
                       (p.TrashRetentionDays > 0 ? $"; kept {p.TrashRetentionDays} days in .filesync-trash" : " - PERMANENTLY DELETED (trash is off)"));
         if (p.SourceEmpty) sb.AppendLine("WARNING: the source is empty. Approving will empty the backup.");
         else if (p.RemovePercent > pair.MassDeleteSafetyPercent && pair.MassDeleteSafetyPercent > 0 && p.RemoveFiles >= 100) sb.AppendLine("WARNING: most of the backup would be removed. Check that you picked the right source and backup.");
+        if (p.DirectoriesToCreate > 0) sb.AppendLine($"   • Create {p.DirectoriesToCreate:N0} folder(s)");
         if (p.UnlistedCopies > 0) sb.AppendLine($"Only the first {SyncPlan.MaxListedCopies:N0} copies are listed below; all {p.CopyCount:N0} will be copied.");
         if (p.Errors.Count > 0) sb.AppendLine($"{p.Errors.Count:N0} item(s) could not be read and are skipped (see the log).");
         if (!p.HasChanges) sb.AppendLine("The backup already matches the source.");
@@ -176,16 +177,5 @@ internal sealed class PreviewForm : Form
         _ => "Copy",
     };
 
-    internal static string FormatBytes(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double value = bytes;
-        var unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-        return unit == 0 ? $"{bytes:N0} B" : $"{value:0.##} {units[unit]}";
-    }
+    private static string FormatBytes(long bytes) => Format.Bytes(bytes);
 }

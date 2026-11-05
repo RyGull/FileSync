@@ -21,6 +21,8 @@ internal sealed class MainForm : Form
     private readonly ToolStripButton _editButton, _removeButton, _syncButton, _pauseButton, _approveButton, _reviewButton;
     private readonly ToolStripDropDownButton _openButton;
     private readonly System.Windows.Forms.Timer _logTimer;
+    private readonly ToolStripStatusLabel _activityLabel;
+    private readonly ToolStripProgressBar _activityBar;
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ExitRequested { get; set; }
@@ -70,7 +72,7 @@ internal sealed class MainForm : Form
         toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _reviewButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton, helpButton]);
 
         // ---- pair list ----
-        _list = new ListView
+        _list = new BufferedListView
         {
             Dock = DockStyle.Fill,
             View = View.Details,
@@ -135,8 +137,16 @@ internal sealed class MainForm : Form
             themeLabel.Location = new Point(theme.Left - themeLabel.Width - 4, 10);
         };
 
+        // ---- activity bar: what is being copied right now ----
+        _activityLabel = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
+        _activityBar = new ToolStripProgressBar { Width = 220, Visible = false, MarqueeAnimationSpeed = 30 };
+        var statusStrip = new StatusStrip { SizingGrip = false };
+        statusStrip.Items.AddRange([_activityLabel, _activityBar]);
+
+        // Docking runs from the last-added control outwards: toolbar on top, status strip at the very bottom.
         Controls.Add(split);
         Controls.Add(footer);
+        Controls.Add(statusStrip);
         Controls.Add(toolbar);
 
         log.EntryWritten += entry => _pendingLog.Enqueue(entry);
@@ -158,13 +168,15 @@ internal sealed class MainForm : Form
             for (var i = 0; i < _manager.Syncers.Count; i++)
             {
                 var syncer = _manager.Syncers[i];
+                var progress = syncer.Progress.Snapshot();
+                var status = syncer.State == PairState.Syncing && progress.Active ? Format.Progress(progress) : syncer.StatusText;
                 string[] values =
                 [
                     syncer.Pair.ToString(),
                     syncer.Pair.SourcePath,
                     syncer.Pair.DestinationPath,
                     StateLabel(syncer.State),
-                    syncer.StatusText,
+                    status,
                     syncer.LastFullSync?.ToString("yyyy-MM-dd HH:mm") ?? "",
                 ];
 
@@ -181,7 +193,7 @@ internal sealed class MainForm : Form
                     _list.Items.Add(item);
                 }
                 item.Tag = syncer.Pair.Id;
-                item.ToolTipText = syncer.StatusText;
+                item.ToolTipText = progress.CurrentFile != null ? $"{status}\n{Path.Combine(syncer.Pair.SourcePath, progress.CurrentFile)}" : status;
                 item.ForeColor = StateColor(syncer.State);
                 item.Selected = syncer.Pair.Id == selectedId;
             }
@@ -192,6 +204,47 @@ internal sealed class MainForm : Form
             _list.EndUpdate();
         }
         UpdateButtons();
+        UpdateActivityBar();
+    }
+
+    /// <summary>Bottom bar: the selected pair if it's working, otherwise the first one that is.</summary>
+    private void UpdateActivityBar()
+    {
+        var selected = Selected();
+        var syncer = selected is { State: PairState.Syncing } ? selected : _manager.Syncers.FirstOrDefault(s => s.State == PairState.Syncing);
+        var progress = syncer?.Progress.Snapshot();
+
+        if (syncer == null || progress is not { Active: true } p)
+        {
+            var idle = _manager.Syncers.Count(s => s.State == PairState.Idle);
+            _activityLabel.Text = _manager.Syncers.Count == 0 ? "No sync pairs yet - click 'Add pair...'"
+                : $"Idle - {idle} of {_manager.Syncers.Count} pair(s) in sync";
+            _activityBar.Visible = false;
+            return;
+        }
+
+        _activityLabel.Text = p.Phase == ProgressPhase.Scanning
+            ? $"{syncer.Pair}: {Format.Progress(p)}"
+            : p.CurrentFile != null
+                ? $"{syncer.Pair}: copying {p.CurrentFile}" + (p.CurrentFileSize >= 10L << 20 ? $" ({p.CurrentFileDone * 100 / p.CurrentFileSize}% of {Format.Bytes(p.CurrentFileSize)})" : "")
+                : $"{syncer.Pair}: {Format.Progress(p)}";
+
+        _activityBar.Visible = true;
+        if (p.Percent is { } percent)
+        {
+            _activityBar.Style = ProgressBarStyle.Continuous;
+            _activityBar.Value = (int)Math.Clamp(percent, 0, 100);
+        }
+        else
+        {
+            _activityBar.Style = ProgressBarStyle.Marquee;
+        }
+    }
+
+    /// <summary>ListView with double buffering, so twice-a-second progress updates don't flicker.</summary>
+    private sealed class BufferedListView : ListView
+    {
+        public BufferedListView() => DoubleBuffered = true;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

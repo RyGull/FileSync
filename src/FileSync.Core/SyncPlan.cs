@@ -27,8 +27,13 @@ public sealed class SyncPlan
     public int RemoveFiles { get; private set; }
     public long RemoveBytes { get; private set; }
     public int UnlistedCopies { get; private set; }
+    public int DirectoriesToCreate { get; set; }
+    public int LeftoverTempFiles { get; set; }
 
-    public bool HasChanges => CopyCount + UpdateCount + RemoveFiles > 0 || _actions.Any(a => a.Kind == PlanActionKind.Remove);
+    public bool HasChanges => CopyCount + UpdateCount + RemoveFiles + DirectoriesToCreate > 0 || _actions.Any(a => a.Kind == PlanActionKind.Remove);
+
+    /// <summary>True if a sync would change anything, including housekeeping the user doesn't need to review.</summary>
+    public bool HasWork => HasChanges || LeftoverTempFiles > 0;
 
     /// <summary>Share of the files currently in the backup that would be moved to trash.</summary>
     public double RemovePercent

@@ -6,7 +6,26 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
-## [1.2.0] - 2026-11-05
+## [1.3.0] - 2026-11-05
+
+### Added
+- Live progress while syncing: files done of total, GB copied of total, percentage, speed and time left, plus the file being copied.
+  It shows in the main window's Status column, a new progress bar along the bottom of the window, and the tray tooltip.
+- Byte-level progress for large files: a big file shows its own percentage while it copies.
+- The tray icon blinks blue while copying and stays blue for a few seconds after any change, so even quick live syncs are visible.
+- "Sync finished" notification after large jobs only (the first sync of a pair, 1 GB or more, 1,000 or more files, or over a
+  minute of copying), with a summary. Routine live changes and hourly scans that find nothing stay silent.
+
+### Changed
+- Full scans now check first, then copy. A read-only pass works out exactly what needs to happen, so progress has real totals,
+  and the 50% safety check runs before anything is copied (previously copying happened first). When nothing has changed
+  (the usual hourly scan), only the check pass runs, so routine scans cost the same as before.
+- On Windows, files are copied with the same system copy routine Explorer uses. It keeps NTFS alternate data streams and can be
+  stopped mid-file.
+- **Pause** and **Exit** now stop a copy in progress straight away instead of waiting for a large file to finish. The partial
+  copy is discarded, and the backup's existing version is untouched.
+
+
 
 ### Added
 - Built-in per-user install. Running a downloaded `FileSync.exe` offers to install it to `%LOCALAPPDATA%\Programs\FileSync`

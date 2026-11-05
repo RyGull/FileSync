@@ -14,7 +14,11 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem _pauseAllItem;
     private readonly Dictionary<Guid, PairState> _lastStates = [];
     private readonly RegisteredWaitHandle _showWindowWait;
+    private static readonly TimeSpan BusyHold = TimeSpan.FromSeconds(3);
+
     private volatile bool _statusDirty = true;
+    private bool _showedBusy;
+    private bool _pulse;
     private bool _hideHintShown;
 
     private readonly RegisteredWaitHandle _exitWait;
@@ -26,6 +30,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = LoadSettings();
         _manager = new SyncManager(_log);
         _manager.StatusChanged += _ => _statusDirty = true;
+        _manager.JobCompleted += OnJobCompleted;
 
         _form = new MainForm(_manager, _settings, _log, SaveAndApply);
         _form.HiddenToTray += OnFormHidden;
@@ -113,16 +118,25 @@ internal sealed class TrayContext : ApplicationContext
 
     private void RefreshStatus()
     {
-        if (!_statusDirty) return;
-        _statusDirty = false;
-
         var syncers = _manager.Syncers;
+        var now = DateTime.UtcNow;
+        var working = syncers.Where(s => s.State == PairState.Syncing).ToList();
+        var recentlyActive = syncers.Any(s => now - s.LastActivityUtc < BusyHold);
+        var busy = working.Count > 0 || recentlyActive;
+
+        // Progress changes without state changes, so keep refreshing while work runs and until the busy hold ends.
+        if (!_statusDirty && working.Count == 0 && busy == _showedBusy) return;
+        _statusDirty = false;
+        _showedBusy = busy;
+        _pulse = working.Count > 0 && !_pulse;
+
         _form.RefreshPairs();
-        _tray.Icon = TrayIcons.For(syncers);
+        _tray.Icon = TrayIcons.For(syncers, busy, _pulse);
 
         var problems = syncers.Count(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending);
         var text = problems > 0 ? $"FileSync - {problems} pair(s) need attention"
-            : syncers.Any(s => s.State == PairState.Syncing) ? "FileSync - syncing..."
+            : working.Count > 1 ? $"FileSync - {working.Count} pairs syncing"
+            : working.Count == 1 ? "FileSync - " + (Format.ProgressShort(working[0].Progress.Snapshot()) is { Length: > 0 } p ? p : "syncing")
             : $"FileSync - {syncers.Count(s => s.State == PairState.Idle)} pair(s) in sync";
         _tray.Text = text.Length > 63 ? text[..63] : text;
 
@@ -147,6 +161,17 @@ internal sealed class TrayContext : ApplicationContext
                     break;
             }
         }
+    }
+
+    private void OnJobCompleted(PairSyncer syncer, SyncSummary summary)
+    {
+        if (!summary.IsLarge) return;
+        var (title, body) = Format.Summary(syncer.Pair.ToString(), summary);
+        _form.BeginInvoke((MethodInvoker)(() =>
+        {
+            if (_tray.Visible)
+                _tray.ShowBalloonTip(10000, title, body, summary.Result.Failures.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        }));
     }
 
     private void TogglePauseAll()

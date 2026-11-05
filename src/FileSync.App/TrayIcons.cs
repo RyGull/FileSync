@@ -8,14 +8,17 @@ internal static class TrayIcons
 {
     public static readonly Icon InSync = Create(Color.FromArgb(46, 160, 67));
     public static readonly Icon Syncing = Create(Color.FromArgb(32, 120, 200));
+    public static readonly Icon SyncingPulse = Create(Color.FromArgb(90, 170, 240));
     public static readonly Icon Attention = Create(Color.FromArgb(215, 120, 20));
     public static readonly Icon Paused = Create(Color.FromArgb(128, 128, 128));
 
-    public static Icon For(IReadOnlyList<PairSyncer> syncers)
+    /// <param name="busy">Something is syncing now or did so in the last few seconds.</param>
+    /// <param name="pulse">Alternate frame, toggled while work is running so the icon visibly blinks.</param>
+    public static Icon For(IReadOnlyList<PairSyncer> syncers, bool busy, bool pulse)
     {
         var active = syncers.Where(s => s.State is not (PairState.Disabled or PairState.Stopped)).ToList();
         if (active.Any(s => s.State is PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending)) return Attention;
-        if (active.Any(s => s.State == PairState.Syncing)) return Syncing;
+        if (busy) return pulse ? SyncingPulse : Syncing;
         if (active.Count == 0 || active.All(s => s.State == PairState.Paused)) return Paused;
         return InSync;
     }

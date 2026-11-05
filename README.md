@@ -24,7 +24,17 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), th
 1. Run `FileSync.exe` and click **Add pair...**
 2. Choose the source and the backup location, then click OK. FileSync runs a **read-only preview scan** and the pair shows *Review needed*.
 3. Click **Review changes**. You'll see every file that would be copied, updated (backup's old version goes to trash), or moved to trash because it's only on the backup. Filter or export the list, then click **Approve and start syncing**. Nothing on either drive is touched until you do. The same review happens if you later change a pair's source or backup path.
-4. Close the window. FileSync keeps running in the tray (green = in sync, blue = syncing, orange = needs attention, grey = paused). Right-click the tray icon to exit.
+4. Close the window. FileSync keeps running in the tray (green = in sync, blue = syncing (blinks while copying), orange = needs attention,
+   grey = paused). Right-click the tray icon to exit.
+
+### Seeing what it's doing
+- **Tray icon:** hover it for progress, e.g. "FileSync - 12% copied, ~47 min left". It stays blue for a few seconds after any change.
+- **Main window:** the Status column shows live progress, e.g.
+  `Copying 1,234 / 10,000 files · 45 GB / 380 GB (12%) · 120 MB/s · ~47 min left · film.mkv 34% of 2 GB`.
+  The bar along the bottom shows the full path of the file being copied, with a progress bar.
+- **Activity pane:** one line per file copied, updated, moved, renamed or sent to trash.
+- **Notifications:** a summary when a large sync finishes (the first sync, 1 GB or more, 1,000 or more files, or over a minute),
+  plus alerts for anything that needs you. Small live changes stay silent.
 
 You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\Documents` → `F:\Docs`).
 

@@ -1,5 +1,14 @@
 namespace FileSync.Core;
 
+/// <summary>A finished sync job, for "sync finished" notifications.</summary>
+/// <param name="Initial">The first full sync after the user approved a preview.</param>
+public sealed record SyncSummary(bool FullScan, bool Initial, SyncResult Result, TimeSpan Duration)
+{
+    /// <summary>Worth telling the user about: large or slow jobs only, so live edits stay silent.</summary>
+    public bool IsLarge => Initial || (Result.HasChanges &&
+        (Result.BytesCopied >= 1L << 30 || Result.Copied + Result.Updated + Result.Removed >= 1000 || Duration >= TimeSpan.FromMinutes(1)));
+}
+
 public enum PairState { Stopped, Disabled, Idle, Syncing, Paused, Unavailable, SafetyStop, Error, ReviewPending }
 
 /// <summary>
@@ -27,11 +36,15 @@ public sealed class PairSyncer : IDisposable
     private bool _awaitingReview;
     private bool _previewRequested;
     private SyncPlan? _plan;
+    private bool _initialSyncPending;
+    private long _lastActivityTicks;
     private DateTime _nextFullSyncUtc;
 
     private FileSystemWatcher? _watcher;
     private bool _watcherFaulted;
     private CancellationTokenSource? _cts;
+    /// <summary>Cancels just the job in progress (pause), as opposed to _cts which stops the worker.</summary>
+    private CancellationTokenSource? _jobCts;
     private Task? _worker;
 
     /// <summary>Wait this long after the last change before syncing (lets files finish writing).</summary>
@@ -51,6 +64,12 @@ public sealed class PairSyncer : IDisposable
     public SyncPlan? PendingPlan { get { lock (_lock) return _plan; } }
 
     public event Action<PairSyncer>? StatusChanged;
+    public event Action<PairSyncer, SyncSummary>? JobCompleted;
+
+    public SyncProgress Progress => _engine.Progress;
+
+    /// <summary>When the pair last did any work (UTC), so the UI can show activity that finished between refreshes.</summary>
+    public DateTime LastActivityUtc => new(Interlocked.Read(ref _lastActivityTicks), DateTimeKind.Utc);
 
     public PairSyncer(SyncPair pair, ILog log)
     {
@@ -114,6 +133,7 @@ public sealed class PairSyncer : IDisposable
             _plan = null;
             _allowMassDeleteOnce = true;
             _fullSyncRequested = true;
+            _initialSyncPending = true;
         }
         _log.Info(_name, "Preview approved by user - starting sync");
         Wake();
@@ -130,9 +150,14 @@ public sealed class PairSyncer : IDisposable
         Wake();
     }
 
+    /// <summary>Stops watching and cancels any copy in progress (a half-copied file is discarded). Resume re-scans.</summary>
     public void Pause()
     {
-        lock (_lock) _paused = true;
+        lock (_lock)
+        {
+            _paused = true;
+            _jobCts?.Cancel();
+        }
         DisposeWatcher();
         SetState(PairState.Paused, "Paused");
         _log.Info(_name, "Paused");
@@ -174,13 +199,19 @@ public sealed class PairSyncer : IDisposable
                 break;
             }
 
+            var job = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lock (_lock) _jobCts = job;
             try
             {
-                DoWork(ct);
+                DoWork(job.Token);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
             }
             catch (OperationCanceledException)
             {
-                break;
+                _log.Info(_name, "Sync interrupted by pause - it will continue with a fresh scan on resume");
             }
             catch (Exception ex)
             {
@@ -188,6 +219,14 @@ public sealed class PairSyncer : IDisposable
                 SetState(PairState.Error, ex.Message);
                 lock (_lock) _nextFullSyncUtc = DateTime.UtcNow + UnavailableRetryDelay;
             }
+            finally
+            {
+                lock (_lock) _jobCts = null;
+                job.Dispose();
+            }
+
+            // A job that was finishing as the user paused may have set another state.
+            if (IsPaused && State != PairState.Paused) SetState(PairState.Paused, "Paused");
         }
     }
 
@@ -279,6 +318,13 @@ public sealed class PairSyncer : IDisposable
             var result = _engine.FullSync(allowMassDelete, ct);
             LastFullSync = DateTime.Now;
             QueueRetries(result);
+            bool initial;
+            lock (_lock)
+            {
+                initial = _initialSyncPending;
+                _initialSyncPending = false;
+            }
+            Completed(new SyncSummary(FullScan: true, initial, result, DateTime.Now - started));
             _log.Info(_name, $"Full scan finished in {(DateTime.Now - started).TotalSeconds:0.0}s: {result} ({result.FilesScanned:N0} files checked)");
             SetState(PairState.Idle, result.Failures.Count > 0
                 ? $"Watching - {result.Failures.Count} file(s) failed, retrying"
@@ -292,8 +338,10 @@ public sealed class PairSyncer : IDisposable
         Guarded(ct, () =>
         {
             SetState(PairState.Syncing, $"Syncing {batch.Count} change(s)...");
+            var started = DateTime.Now;
             var result = _engine.ApplyChanges(batch, allowMassDelete: false, ct);
             QueueRetries(result);
+            if (result.HasChanges) Completed(new SyncSummary(FullScan: false, Initial: false, result, DateTime.Now - started));
             if (result.HasChanges || result.Failures.Count > 0)
                 _log.Info(_name, $"Changes applied: {result}");
             SetState(PairState.Idle, result.Failures.Count > 0
@@ -453,8 +501,17 @@ public sealed class PairSyncer : IDisposable
         catch (ObjectDisposedException) { }
     }
 
+    private void Completed(SyncSummary summary)
+    {
+        if (summary.Result.HasChanges) MarkActivity();
+        JobCompleted?.Invoke(this, summary);
+    }
+
+    private void MarkActivity() => Interlocked.Exchange(ref _lastActivityTicks, DateTime.UtcNow.Ticks);
+
     private void SetState(PairState state, string text)
     {
+        if (state == PairState.Syncing) MarkActivity();
         State = state;
         StatusText = text;
         StatusChanged?.Invoke(this);

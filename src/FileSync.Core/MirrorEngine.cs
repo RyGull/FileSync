@@ -20,6 +20,7 @@ public sealed class SyncResult
     public int Removed;
     public int Moved;
     public int FilesScanned;
+    public long BytesCopied;
     public List<(string Path, string Error)> Failures { get; } = [];
 
     public bool HasChanges => Copied + Updated + Removed + Moved > 0;
@@ -55,6 +56,12 @@ public sealed class MirrorEngine
     /// <summary>Non-null while Preview runs: operations are recorded here instead of touching the disk.</summary>
     private SyncPlan? _plan;
 
+    /// <summary>Token of the operation in progress, for cancelling mid-copy.</summary>
+    private CancellationToken _ct;
+
+    /// <summary>Live progress of the current operation, read by the UI.</summary>
+    public SyncProgress Progress { get; } = new();
+
     public string SourceRoot { get; }
     public string DestinationRoot { get; }
     public string TrashRoot { get; }
@@ -88,35 +95,54 @@ public sealed class MirrorEngine
         }
     }
 
-    /// <summary>Compares the whole tree and makes the destination match the source.</summary>
+    /// <summary>
+    /// Compares the whole tree and makes the destination match the source. A read-only pass first works out what has to
+    /// happen (for the safety checks, and so progress has real totals); the copy pass only runs if there is work to do.
+    /// </summary>
     public SyncResult FullSync(bool allowMassDelete, CancellationToken ct)
     {
-        EnsureRootsAvailable();
-        if (!allowMassDelete) CheckSourceNotEmpty();
-
-        var result = new SyncResult();
-        var removals = new List<string>();
-        MirrorDirectory("", result, removals, ct);
-
-        if (removals.Count > 0 && !allowMassDelete && _pair.MassDeleteSafetyPercent > 0)
+        try
         {
-            var removeFiles = removals.Sum(r => CountFiles(DstPath(r)));
-            var destinationFiles = result.FilesScanned + removeFiles;
-            var percent = destinationFiles == 0 ? 0 : removeFiles * 100.0 / destinationFiles;
-            if (removeFiles >= MassDeleteMinimumFiles && percent > _pair.MassDeleteSafetyPercent)
-                throw new SafetyStopException(
-                    $"Safety stop: this sync would remove {removeFiles:N0} files ({percent:0}% of the backup). " +
-                    "Check the source drive is the right one, then click 'Approve deletions' to continue.");
-        }
+            var plan = BuildPlan(ct);
 
-        foreach (var rel in removals)
+            if (!allowMassDelete)
+            {
+                if (plan.SourceEmpty)
+                    throw new SafetyStopException(
+                        $"Safety stop: the source {SourceRoot} is empty but the backup is not. " +
+                        "If you really emptied the source, click 'Approve deletions'.");
+                if (_pair.MassDeleteSafetyPercent > 0 && plan.RemoveFiles >= MassDeleteMinimumFiles && plan.RemovePercent > _pair.MassDeleteSafetyPercent)
+                    throw new SafetyStopException(
+                        $"Safety stop: this sync would remove {plan.RemoveFiles:N0} files ({plan.RemovePercent:0}% of the backup). " +
+                        "Check the source drive is the right one, then click 'Approve deletions' to continue.");
+            }
+
+            var result = new SyncResult { FilesScanned = plan.FilesScanned };
+            if (plan.HasWork)
+            {
+                Progress.BeginCopy(plan.CopyCount + plan.UpdateCount, plan.CopyBytes + plan.UpdateBytes);
+                _ct = ct;
+                var applied = new SyncResult();
+                MirrorDirectory("", applied, ct);
+                result.Copied = applied.Copied;
+                result.Updated = applied.Updated;
+                result.Removed = applied.Removed;
+                result.BytesCopied = applied.BytesCopied;
+                result.Failures.AddRange(applied.Failures);
+            }
+            else
+            {
+                result.Failures.AddRange(plan.Errors);
+            }
+
+            PurgeTrash();
+            return result;
+        }
+        finally
         {
-            ct.ThrowIfCancellationRequested();
-            Try(rel, result, () => RemoveFromDestination(rel, result, overwrite: false));
+            _ct = default;
+            Progress.End();
         }
-
-        PurgeTrash();
-        return result;
     }
 
     /// <summary>Applies a batch of watcher events. Every path is re-checked against the disk, so order and duplicates don't matter.</summary>
@@ -159,10 +185,20 @@ public sealed class MirrorEngine
         // Windows reports a move between folders as Deleted + Created, not Renamed.
         DetectMoves(dirty, result);
 
-        foreach (var rel in CollapseToTopmost(dirty))
+        Progress.BeginCopy(0, 0);
+        _ct = ct;
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            Try(rel, result, () => SyncPath(rel, result, ct));
+            foreach (var rel in CollapseToTopmost(dirty))
+            {
+                ct.ThrowIfCancellationRequested();
+                Try(rel, result, () => SyncPath(rel, result, ct));
+            }
+        }
+        finally
+        {
+            _ct = default;
+            Progress.End();
         }
 
         return result;
@@ -173,7 +209,22 @@ public sealed class MirrorEngine
     /// </summary>
     public SyncPlan Preview(CancellationToken ct)
     {
+        try
+        {
+            var plan = BuildPlan(ct);
+            plan.Sort();
+            return plan;
+        }
+        finally
+        {
+            Progress.End();
+        }
+    }
+
+    private SyncPlan BuildPlan(CancellationToken ct)
+    {
         EnsureRootsAvailable();
+        Progress.BeginScan();
         var plan = new SyncPlan
         {
             CreatedAt = DateTime.Now,
@@ -184,7 +235,7 @@ public sealed class MirrorEngine
         _plan = plan;
         try
         {
-            MirrorDirectory("", result, removals: null, ct);
+            MirrorDirectory("", result, ct);
         }
         finally
         {
@@ -192,7 +243,6 @@ public sealed class MirrorEngine
         }
         plan.FilesScanned = result.FilesScanned;
         plan.Errors.AddRange(result.Failures);
-        plan.Sort();
         return plan;
     }
 
@@ -230,7 +280,7 @@ public sealed class MirrorEngine
         else if (Directory.Exists(src))
         {
             if (!IsReparsePoint(src))
-                MirrorDirectory(rel, result, removals: null, ct);
+                MirrorDirectory(rel, result, ct);
         }
         else
         {
@@ -247,8 +297,7 @@ public sealed class MirrorEngine
         }
     }
 
-    /// <param name="removals">Collects destination-only entries instead of removing them (used by FullSync for the safety check).</param>
-    private void MirrorDirectory(string rel, SyncResult result, List<string>? removals, CancellationToken ct)
+    private void MirrorDirectory(string rel, SyncResult result, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var src = SrcPath(rel);
@@ -269,7 +318,11 @@ public sealed class MirrorEngine
         if (rel.Length > 0)
         {
             if (File.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
-            if (_plan == null && !Directory.Exists(dst)) Directory.CreateDirectory(dst);
+            if (!Directory.Exists(dst))
+            {
+                if (_plan != null) _plan.DirectoriesToCreate++;
+                else Directory.CreateDirectory(dst);
+            }
         }
 
         var sourceNames = new HashSet<string>(PathUtil.Comparer);
@@ -290,12 +343,13 @@ public sealed class MirrorEngine
             else if (entry is FileInfo file)
             {
                 result.FilesScanned++;
+                Progress.FileScanned();
                 Try(childRel, result, () => SyncFile(childRel, file, result));
             }
         }
 
         foreach (var sub in subdirectories)
-            MirrorDirectory(sub, result, removals, ct);
+            MirrorDirectory(sub, result, ct);
 
         List<FileSystemInfo> destinationEntries;
         try
@@ -316,15 +370,15 @@ public sealed class MirrorEngine
             if (entry is FileInfo && PathFilter.IsTempFile(entry.Name))
             {
                 // Left over from an interrupted copy.
-                if (_plan == null) Try(Join(rel, entry.Name), result, () => ForceDelete(entry.FullName, isDirectory: false));
+                if (_plan != null) _plan.LeftoverTempFiles++;
+                else Try(Join(rel, entry.Name), result, () => ForceDelete(entry.FullName, isDirectory: false));
                 continue;
             }
 
             var childRel = Join(rel, entry.Name);
             if (_filter.IsExcluded(childRel) || sourceNames.Contains(entry.Name)) continue;
 
-            if (removals != null) removals.Add(childRel);
-            else Try(childRel, result, () => RemoveFromDestination(childRel, result, overwrite: false));
+            Try(childRel, result, () => RemoveFromDestination(childRel, result, overwrite: false));
         }
     }
 
@@ -356,7 +410,8 @@ public sealed class MirrorEngine
         try
         {
             // Copy to a temp name first so a half-written file never replaces a good backup copy.
-            File.Copy(source.FullName, tmp, overwrite: true);
+            Progress.StartFile(rel, length);
+            FileCopier.Copy(source.FullName, tmp, Progress.FileBytes, _ct);
             File.SetAttributes(tmp, FileAttributes.Normal);
             File.SetLastWriteTimeUtc(tmp, lastWrite);
 
@@ -372,9 +427,13 @@ public sealed class MirrorEngine
         }
         catch
         {
+            Progress.FinishFile(success: false);
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception ex) when (IsIoError(ex)) { }
             throw;
         }
+
+        Progress.FinishFile(success: true);
+        result.BytesCopied += length;
 
         if (replacing)
         {
@@ -573,19 +632,6 @@ public sealed class MirrorEngine
             var suffix = now.ToString("HHmmss-fff", CultureInfo.InvariantCulture) + (i == 0 ? "" : $"-{i}");
             var candidate = Path.Combine(directory, $"{stem} ({suffix}){extension}");
             if (!Exists(candidate)) return candidate;
-        }
-    }
-
-    private int CountFiles(string path)
-    {
-        if (File.Exists(path)) return 1;
-        try
-        {
-            return Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true }).Count();
-        }
-        catch (Exception ex) when (IsIoError(ex))
-        {
-            return 0;
         }
     }
 
