@@ -47,7 +47,10 @@ You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\D
 | File or folder moved to another folder | Moved. Nothing is re-copied (matched by name + size + timestamp) |
 | File or folder deleted | Moved to `<backup>\.filesync-trash\<date>\...` |
 | File overwritten | Previous version moved to the trash, new version copied |
+| **On the backup:** file deleted, edited, added or moved by hand | Put back to match the source within seconds (anything that doesn't belong goes to trash) |
 
+- **The backup is hands-off.** Both drives are watched, and anything changed directly on the backup is put back to match the
+  source. Don't keep other files inside the backup folder; use a separate folder or an exclusion.
 - **Live watching** uses the Windows file-change API (`FileSystemWatcher`). That API can drop events under heavy load, so FileSync also runs a **full comparison** at startup, whenever the watcher reports an overflow, and on a schedule: daily by default,
   or at a set time (e.g. 03:00) per pair. Nothing changed while the app was closed or paused gets missed.
 - **Drive wear:** live watching causes no disk activity, and a full scan reads only folder listings, never file contents. The

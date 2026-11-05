@@ -85,6 +85,33 @@ public sealed class MirrorEngine
 
     public PathFilter Filter => _filter;
 
+    /// <summary>
+    /// Whether one path already looks the same on both sides (same file, both folders, or absent from both). Used by the
+    /// backup watcher: FileSync's own copies, renames and trash moves always leave the path in sync, so only changes made
+    /// by someone else get through. Thread-safe (reads the disk only).
+    /// </summary>
+    public bool IsInSync(string rel)
+    {
+        if (_filter.IsExcluded(rel)) return true;
+        try
+        {
+            var src = SrcPath(rel);
+            var dst = DstPath(rel);
+            if (Directory.Exists(src)) return Directory.Exists(dst);
+            if (Directory.Exists(dst)) return false;
+
+            var source = new FileInfo(src);
+            var backup = new FileInfo(dst);
+            if (!source.Exists) return !backup.Exists || TooLarge(backup); // over-limit backup files are left alone
+            if (TooLarge(source)) return true;                              // over-limit source files are never copied
+            return backup.Exists && IsSameFile(source, backup);
+        }
+        catch (Exception ex) when (IsIoError(ex))
+        {
+            return false; // can't tell: let the sync worker look at it
+        }
+    }
+
     public void EnsureRootsAvailable()
     {
         if (!Directory.Exists(SourceRoot))
@@ -423,7 +450,7 @@ public sealed class MirrorEngine
 
         var dst = DstPath(rel);
         var tmp = dst + PathFilter.TempSuffix;
-        Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+        EnsureParent(rel);
 
         var length = source.Length;
         var lastWrite = source.LastWriteTimeUtc;
@@ -519,7 +546,7 @@ public sealed class MirrorEngine
             if (isDirectory && PathUtil.IsAncestorOf(oldRel, newRel)) return;
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(newDst)!);
+        EnsureParent(newRel);
         if (caseOnly)
         {
             // Case-only rename on a case-insensitive file system: hop through a temporary name.
@@ -567,7 +594,7 @@ public sealed class MirrorEngine
 
             Try(addedRel, result, () =>
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(DstPath(addedRel))!);
+                EnsureParent(addedRel);
                 MoveEntry(DstPath(fromRel), DstPath(addedRel), isDirectory);
                 result.Moved++;
                 _log.Info(_name, $"Moved {fromRel} -> {addedRel}");
@@ -665,6 +692,12 @@ public sealed class MirrorEngine
     {
         result.Failures.Add((rel, ex.Message));
         _log.Warn(_name, $"{(rel.Length == 0 ? "(root)" : rel)}: {ex.Message}");
+    }
+
+    private void EnsureParent(string rel)
+    {
+        var parent = Path.GetDirectoryName(rel);
+        if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(DstPath(parent));
     }
 
     private static void MoveEntry(string from, string to, bool isDirectory)

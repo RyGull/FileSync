@@ -41,6 +41,8 @@ public sealed class PairSyncer : IDisposable
     private DateTime _nextFullSyncUtc;
 
     private FileSystemWatcher? _watcher;
+    private FileSystemWatcher? _backupWatcher;
+
     private bool _watcherFaulted;
     private CancellationTokenSource? _cts;
     /// <summary>Cancels just the job in progress (pause), as opposed to _cts which stops the worker.</summary>
@@ -435,24 +437,62 @@ public sealed class PairSyncer : IDisposable
         watcher.Error += (_, e) => OnWatcherError(e.GetException());
         watcher.EnableRaisingEvents = true;
 
+        // The backup is watched too, so a file deleted, edited or added there by hand is put right straight away
+        // instead of at the next full scan.
+        var backupWatcher = new FileSystemWatcher(_engine.DestinationRoot)
+        {
+            IncludeSubdirectories = true,
+            InternalBufferSize = 64 * 1024,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+        };
+        backupWatcher.Created += (_, e) => OnBackupChanged(e.FullPath, isChangedEvent: false);
+        backupWatcher.Changed += (_, e) => OnBackupChanged(e.FullPath, isChangedEvent: true);
+        backupWatcher.Deleted += (_, e) => OnBackupChanged(e.FullPath, isChangedEvent: false);
+        backupWatcher.Renamed += (_, e) =>
+        {
+            OnBackupChanged(e.OldFullPath, isChangedEvent: false);
+            OnBackupChanged(e.FullPath, isChangedEvent: false);
+        };
+        backupWatcher.Error += (_, e) => OnWatcherError(e.GetException());
+        backupWatcher.EnableRaisingEvents = true;
+
         lock (_lock)
         {
             _watcher = watcher;
+            _backupWatcher = backupWatcher;
             _watcherFaulted = false;
         }
     }
 
+    private void OnBackupChanged(string fullPath, bool isChangedEvent)
+    {
+        var rel = Path.GetRelativePath(_engine.DestinationRoot, fullPath);
+        if (rel == "." || rel.StartsWith("..", StringComparison.Ordinal)) return;
+        // A folder's timestamp changes whenever something inside it changes; the child's own event covers that.
+        if (isChangedEvent && Directory.Exists(fullPath)) return;
+        // FileSync's own writes leave the path matching the source, so they stop here; only outside changes get through.
+        if (_engine.IsInSync(rel)) return;
+
+        // Re-checking the path against the source repairs it: restore if missing or edited, trash if it shouldn't exist.
+        AddPending(new ChangeEvent(ChangeKind.Created, rel));
+    }
+
     private void DisposeWatcher()
     {
-        FileSystemWatcher? watcher;
+        FileSystemWatcher? watcher, backupWatcher;
         lock (_lock)
         {
             watcher = _watcher;
+            backupWatcher = _backupWatcher;
             _watcher = null;
+            _backupWatcher = null;
         }
-        if (watcher == null) return;
-        watcher.EnableRaisingEvents = false;
-        watcher.Dispose();
+        foreach (var w in new[] { watcher, backupWatcher })
+        {
+            if (w == null) continue;
+            w.EnableRaisingEvents = false;
+            w.Dispose();
+        }
     }
 
     private void OnWatcherError(Exception ex)
@@ -473,7 +513,11 @@ public sealed class PairSyncer : IDisposable
         var oldRel = oldFullPath == null ? null : Path.GetRelativePath(_engine.SourceRoot, oldFullPath);
 
         if (kind != ChangeKind.Renamed && _engine.Filter.IsExcluded(rel)) return;
+        AddPending(new ChangeEvent(kind, rel, oldRel));
+    }
 
+    private void AddPending(ChangeEvent change)
+    {
         var now = DateTime.UtcNow;
         lock (_lock)
         {
@@ -486,7 +530,7 @@ public sealed class PairSyncer : IDisposable
             else
             {
                 if (_pending.Count == 0) _firstPendingUtc = now;
-                _pending.Add(new ChangeEvent(kind, rel, oldRel));
+                _pending.Add(change);
             }
             _lastEventUtc = now;
         }

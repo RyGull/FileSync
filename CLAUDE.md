@@ -43,6 +43,8 @@ dotnet test tests/FileSync.Core.Tests
 
 - Never delete from the backup when the source is unavailable or unreadable. Removals go to `.filesync-trash\yyyy-MM-dd\` unless retention is 0.
 - Every operation re-checks the disk (idempotent). Don't trust event order.
+- Both source and backup are watched. Backup events go through `MirrorEngine.IsInSync` (a disk-state comparison) so FileSync's own
+  writes are ignored. Don't replace this with time windows: a user deleting a file right after it was copied must still be repaired.
 - `FileSystemName.MatchesSimpleExpression` treats `\` as an escape character, so match path patterns using `/`.
 - Default `EnumerationOptions` skips Hidden/System files, so always set `AttributesToSkip = 0`.
 - Add or update tests for engine changes.

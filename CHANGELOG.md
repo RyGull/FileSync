@@ -6,7 +6,20 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
-## [1.5.0] - 2026-11-05
+## [1.6.0] - 2026-11-05
+
+### Added
+- **The backup is now watched too**, so changes made directly on the backup drive are repaired within seconds instead of at
+  the next full scan:
+  - a file or folder deleted on the backup is copied back from the source;
+  - a file edited on the backup is restored from the source (the edited copy goes to trash);
+  - a file added only to the backup is moved to trash;
+  - a file moved or renamed on the backup is moved back without re-copying.
+
+  FileSync's own copies don't trigger repairs. Every backup change is checked against the source, and FileSync's own writes
+  always leave the two matching. Excluded and over-size files are still ignored on the backup.
+
+
 
 ### Added
 - Per-pair option to run the scheduled full scan **once a day at a set time** (e.g. 03:00) instead of on an interval.
