@@ -3,7 +3,8 @@
 All notable changes to FileSync. Versions follow [Semantic Versioning](https://semver.org/):
 MAJOR for breaking changes (e.g. a settings format that old versions can't read), MINOR for new features, PATCH for fixes.
 
-Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync.exe` attached.
+Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
+(from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
 ## [1.2.0] - 2026-11-05
 

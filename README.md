@@ -4,7 +4,7 @@ Real-time, one-way mirror of a drive or folder to another local drive, for Windo
 
 ## Install
 
-1. Download `FileSync.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
+1. Download `FileSync-<version>.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
 2. Run it and choose **Yes** to install. It copies itself to `%LOCALAPPDATA%\Programs\FileSync` (per-user, no admin rights)
    and adds a Start menu shortcut and an entry in **Settings > Apps > Installed apps**. You can delete the download afterwards.
    - Choose **No** to run it without installing. "Start with Windows" then points at wherever the exe is.

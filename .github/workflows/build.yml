@@ -42,11 +42,13 @@ jobs:
           $info = (Get-Item publish/FileSync.exe).VersionInfo
           Write-Host "FileVersion=$($info.FileVersion) ProductVersion=$($info.ProductVersion)"
           if (-not "$($info.ProductVersion)".StartsWith($env:VERSION)) { throw "FileSync.exe ProductVersion '$($info.ProductVersion)' does not match $env:VERSION" }
+          # Versioned file name for downloads; the installer always installs it as FileSync.exe.
+          Copy-Item publish/FileSync.exe "publish/FileSync-$env:VERSION.exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: FileSync-${{ steps.version.outputs.version }}-win-x64
-          path: publish/FileSync.exe
+          path: publish/FileSync-${{ steps.version.outputs.version }}.exe
 
       - name: Create GitHub Release (main only, once per version)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -69,4 +71,4 @@ jobs:
           if (-not $match.Success) { throw "CHANGELOG.md has no section for [$env:VERSION]" }
           $match.Groups[1].Value.Trim() | Set-Content release-notes.md
 
-          gh release create $tag publish/FileSync.exe --target $env:GITHUB_SHA --title "FileSync $env:VERSION" --notes-file release-notes.md
+          gh release create $tag "publish/FileSync-$env:VERSION.exe" --target $env:GITHUB_SHA --title "FileSync $env:VERSION" --notes-file release-notes.md
