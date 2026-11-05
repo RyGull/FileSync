@@ -11,8 +11,26 @@ public sealed class SyncPair
     /// <summary>Days to keep deleted/overwritten files in the destination trash. 0 = delete permanently.</summary>
     public int TrashRetentionDays { get; set; } = 30;
 
-    /// <summary>Minutes between full source/destination comparisons that catch anything the watcher missed.</summary>
-    public int FullScanIntervalMinutes { get; set; } = 60;
+    /// <summary>
+    /// Minutes between full source/destination comparisons that catch anything the watcher missed. Default: daily. Each scan
+    /// reads folder listings on both drives, so frequent scans keep drives that spin down from sleeping.
+    /// </summary>
+    public int FullScanIntervalMinutes { get; set; } = 1440;
+
+    /// <summary>If set, the full scan runs once a day at this local time instead of every FullScanIntervalMinutes.</summary>
+    public TimeOnly? DailyScanTime { get; set; }
+
+    /// <summary>When the next scheduled full scan is due, given the time the last one finished.</summary>
+    public DateTime NextFullScanUtc(DateTime lastScanUtc)
+    {
+        if (DailyScanTime is not { } time)
+            return lastScanUtc + TimeSpan.FromMinutes(Math.Max(1, FullScanIntervalMinutes));
+
+        var local = lastScanUtc.ToLocalTime();
+        var next = local.Date + time.ToTimeSpan();
+        if (next <= local) next = next.AddDays(1);
+        return next.ToUniversalTime();
+    }
 
     /// <summary>
     /// A full scan that would remove more than this percentage of the destination's files pauses and waits
@@ -41,6 +59,7 @@ public sealed class SyncPair
         Enabled = Enabled,
         TrashRetentionDays = TrashRetentionDays,
         FullScanIntervalMinutes = FullScanIntervalMinutes,
+        DailyScanTime = DailyScanTime,
         MassDeleteSafetyPercent = MassDeleteSafetyPercent,
         Exclusions = [.. Exclusions],
         RequiresPreview = RequiresPreview,

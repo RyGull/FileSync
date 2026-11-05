@@ -308,7 +308,6 @@ public sealed class PairSyncer : IDisposable
 
     private void RunFullSync(bool allowMassDelete, CancellationToken ct)
     {
-        var interval = TimeSpan.FromMinutes(Math.Max(1, Pair.FullScanIntervalMinutes));
         Guarded(ct, () =>
         {
             _engine.EnsureRootsAvailable();
@@ -326,10 +325,12 @@ public sealed class PairSyncer : IDisposable
             }
             Completed(new SyncSummary(FullScan: true, initial, result, DateTime.Now - started));
             _log.Info(_name, $"Full scan finished in {(DateTime.Now - started).TotalSeconds:0.0}s: {result} ({result.FilesScanned:N0} files checked)");
+            var next = Pair.NextFullScanUtc(DateTime.UtcNow);
+            lock (_lock) _nextFullSyncUtc = next;
+            var nextText = next.ToLocalTime().Date == DateTime.Today ? $"{next.ToLocalTime():HH:mm}" : $"{next.ToLocalTime():ddd HH:mm}";
             SetState(PairState.Idle, result.Failures.Count > 0
                 ? $"Watching - {result.Failures.Count} file(s) failed, retrying"
-                : "Watching - in sync");
-            lock (_lock) _nextFullSyncUtc = DateTime.UtcNow + interval;
+                : $"Watching - in sync (next full scan {nextText})");
         });
     }
 

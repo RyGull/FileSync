@@ -12,7 +12,9 @@ internal sealed class PairEditForm : Form
     private readonly TextBox _source = new() { Dock = DockStyle.Fill };
     private readonly TextBox _destination = new() { Dock = DockStyle.Fill };
     private readonly NumericUpDown _retention = new() { Minimum = 0, Maximum = 3650, Width = 80 };
-    private readonly NumericUpDown _scanInterval = new() { Minimum = 1, Maximum = 1440, Width = 80 };
+    private readonly NumericUpDown _scanInterval = new() { Minimum = 1, Maximum = 10_080, Width = 80 };
+    private readonly CheckBox _useDailyTime = new() { Text = "Instead, run it once a day at", AutoSize = true, Margin = new Padding(3, 5, 3, 3) };
+    private readonly DateTimePicker _dailyTime = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 80 };
     private readonly NumericUpDown _safetyPercent = new() { Minimum = 0, Maximum = 100, Width = 80 };
     private readonly NumericUpDown _maxSizeGb = new() { Minimum = 0, Maximum = 100_000, DecimalPlaces = 1, Increment = 0.5m, Width = 80 };
     private readonly TextBox _exclusions = new() { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true };
@@ -62,7 +64,17 @@ internal sealed class PairEditForm : Form
         Row("Source (primary):", _source, BrowseButton(_source, "Choose the drive or folder to back up"));
         Row("Backup (destination):", _destination, BrowseButton(_destination, "Choose where the copy is kept"));
         Row("Keep deleted files:", WithHint(_retention, "days in the backup's .filesync-trash folder (0 = delete permanently)"));
-        Row("Full re-scan every:", WithHint(_scanInterval, "minutes (catches anything the live watcher missed)"));
+        Row("Full re-scan every:", WithHint(_scanInterval, "minutes (1440 = daily). Catches anything the live watcher missed."));
+        var dailyRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        dailyRow.Controls.Add(_useDailyTime);
+        dailyRow.Controls.Add(_dailyTime);
+        dailyRow.Controls.Add(new Label { Text = "e.g. when the PC is on but idle", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(6, 6, 0, 0) });
+        Row("", dailyRow);
+        _useDailyTime.CheckedChanged += (_, _) =>
+        {
+            _dailyTime.Enabled = _useDailyTime.Checked;
+            _scanInterval.Enabled = !_useDailyTime.Checked;
+        };
         Row("Safety stop above:", WithHint(_safetyPercent, "% of the backup removed in one scan (0 = off)"));
         Row("Skip files larger than:", WithHint(_maxSizeGb, "GB - e.g. VeraCrypt containers (0 = no limit)"));
         Row("Exclude:", _exclusions, fill: true);
@@ -91,7 +103,11 @@ internal sealed class PairEditForm : Form
         _source.Text = pair.SourcePath;
         _destination.Text = pair.DestinationPath;
         _retention.Value = Math.Clamp(pair.TrashRetentionDays, 0, 3650);
-        _scanInterval.Value = Math.Clamp(pair.FullScanIntervalMinutes, 1, 1440);
+        _scanInterval.Value = Math.Clamp(pair.FullScanIntervalMinutes, 1, 10_080);
+        _useDailyTime.Checked = pair.DailyScanTime != null;
+        _dailyTime.Value = DateTime.Today + (pair.DailyScanTime ?? new TimeOnly(3, 0)).ToTimeSpan();
+        _dailyTime.Enabled = _useDailyTime.Checked;
+        _scanInterval.Enabled = !_useDailyTime.Checked;
         _safetyPercent.Value = Math.Clamp(pair.MassDeleteSafetyPercent, 0, 100);
         _maxSizeGb.Value = Math.Clamp(Math.Round(pair.MaxFileSizeMB / 1024m, 1), 0, 100_000);
         _exclusions.Text = string.Join(Environment.NewLine, pair.Exclusions);
@@ -123,6 +139,7 @@ internal sealed class PairEditForm : Form
         candidate.DestinationPath = _destination.Text.Trim();
         candidate.TrashRetentionDays = (int)_retention.Value;
         candidate.FullScanIntervalMinutes = (int)_scanInterval.Value;
+        candidate.DailyScanTime = _useDailyTime.Checked ? new TimeOnly(_dailyTime.Value.Hour, _dailyTime.Value.Minute) : null;
         candidate.MassDeleteSafetyPercent = (int)_safetyPercent.Value;
         candidate.MaxFileSizeMB = (long)Math.Round(_maxSizeGb.Value * 1024m);
         candidate.Exclusions = [.. _exclusions.Lines.Select(l => l.Trim()).Where(l => l.Length > 0)];
@@ -159,6 +176,7 @@ internal sealed class PairEditForm : Form
         _pair.DestinationPath = candidate.DestinationPath;
         _pair.TrashRetentionDays = candidate.TrashRetentionDays;
         _pair.FullScanIntervalMinutes = candidate.FullScanIntervalMinutes;
+        _pair.DailyScanTime = candidate.DailyScanTime;
         _pair.MassDeleteSafetyPercent = candidate.MassDeleteSafetyPercent;
         _pair.MaxFileSizeMB = candidate.MaxFileSizeMB;
         _pair.Exclusions = candidate.Exclusions;

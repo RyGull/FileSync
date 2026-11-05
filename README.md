@@ -48,7 +48,11 @@ You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\D
 | File or folder deleted | Moved to `<backup>\.filesync-trash\<date>\...` |
 | File overwritten | Previous version moved to the trash, new version copied |
 
-- **Live watching** uses the Windows file-change API (`FileSystemWatcher`). That API can drop events under heavy load, so FileSync also runs a **full comparison** at startup, every 60 minutes (configurable), and whenever the watcher reports an overflow. Nothing changed while the app was closed or paused gets missed.
+- **Live watching** uses the Windows file-change API (`FileSystemWatcher`). That API can drop events under heavy load, so FileSync also runs a **full comparison** at startup, whenever the watcher reports an overflow, and on a schedule: daily by default,
+  or at a set time (e.g. 03:00) per pair. Nothing changed while the app was closed or paused gets missed.
+- **Drive wear:** live watching causes no disk activity, and a full scan reads only folder listings, never file contents. The
+  thing to avoid is waking drives that spin down when idle. Each scheduled scan wakes both drives, which is why the default is
+  daily rather than hourly.
 - **Comparison** uses size plus last-modified time, the same approach as robocopy. Files are copied to a temp name and then swapped in, so a crash never leaves a half-written file in place of a good backup copy.
 - **Not followed:** junctions and symbolic links. Never touched on either side: `$RECYCLE.BIN`, `System Volume Information`, `pagefile.sys`, `hiberfil.sys`, `swapfile.sys`.
 

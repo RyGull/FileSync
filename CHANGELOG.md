@@ -6,7 +6,21 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
-## [1.4.0] - 2026-11-05
+## [1.5.0] - 2026-11-05
+
+### Added
+- Per-pair option to run the scheduled full scan **once a day at a set time** (e.g. 03:00) instead of on an interval.
+  If the PC is asleep at that time, the scan runs when it wakes. If the PC is off, the startup scan covers it.
+- The status column shows when the next full scan is due.
+
+### Changed
+- New pairs default to a **daily** full scan instead of hourly. Each scan wakes both drives, and hard drives that spin down
+  when idle have rated start/stop limits. Live watching (no disk activity) handles day-to-day changes, and FileSync still scans
+  at startup and whenever Windows reports dropped change events. Existing pairs keep their current interval; change it in
+  **Edit...**.
+- The scan interval can now be set up to a week (10,080 minutes).
+
+
 
 ### Added
 - Per-pair **Skip files larger than ___ GB** setting (0 = no limit, the default). Meant for things like VeraCrypt containers that
