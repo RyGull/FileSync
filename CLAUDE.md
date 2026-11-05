@@ -22,7 +22,10 @@ Real-time one-way drive/folder mirror for Windows. WinForms tray app on .NET 10 
   - `MirrorEngine`: full sync, applying watcher event batches, rename/move detection, trash, safety stops
   - `PairSyncer`: FileSystemWatcher, debounced queue, periodic full scans, retries, state machine
   - `SyncManager`, `SettingsStore`, `SyncPairValidator`, `PathFilter`
-- `src/FileSync.App`: WinForms tray app (net10.0-windows): `TrayContext`, `MainForm`, `PairEditForm`
+- `src/FileSync.App`: WinForms tray app (net10.0-windows): `TrayContext`, `MainForm`, `PairEditForm`, `PreviewForm`,
+  `Installer` (per-user self-install/upgrade/uninstall, HKCU only), `Theme` (dark mode via `Application.SetColorMode`, applied at startup).
+  Use `Theme.Good/Busy/Warning` for status colours, not hard-coded colours.
+- Command-line flags: `--minimized` (sign-in start), `--uninstall`, `--restart` (wait for the previous instance), `--portable` (skip install offer).
 - `tests/FileSync.Core.Tests`: xUnit tests, including live FileSystemWatcher tests
 
 ## Build and test

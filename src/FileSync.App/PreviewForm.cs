@@ -27,7 +27,7 @@ internal sealed class PreviewForm : Form
         // ---- summary ----
         var summary = new Label { Dock = DockStyle.Top, AutoSize = false, Height = 128, Text = BuildSummary(pair) };
         if (plan.SourceEmpty || (plan.RemovePercent > pair.MassDeleteSafetyPercent && pair.MassDeleteSafetyPercent > 0 && plan.RemoveFiles >= 100))
-            summary.ForeColor = Color.FromArgb(180, 60, 0);
+            summary.ForeColor = Theme.Warning;
 
         // ---- filter row ----
         _filter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
@@ -139,8 +139,8 @@ internal sealed class PreviewForm : Form
         ]);
         item.ForeColor = a.Kind switch
         {
-            PlanActionKind.Remove => Color.FromArgb(180, 60, 0),
-            PlanActionKind.Update => Color.FromArgb(20, 90, 170),
+            PlanActionKind.Remove => Theme.Warning,
+            PlanActionKind.Update => Theme.Busy,
             _ => SystemColors.WindowText,
         };
         return item;

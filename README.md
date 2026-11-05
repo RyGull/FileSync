@@ -2,21 +2,22 @@
 
 Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). FileSync keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
-## Install / build
+## Install
 
-FileSync is a single self-contained `FileSync.exe`, so no .NET install is needed to run it.
+1. Download `FileSync.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
+2. Run it and choose **Yes** to install. It copies itself to `%LOCALAPPDATA%\Programs\FileSync` (per-user, no admin rights)
+   and adds a Start menu shortcut and an entry in **Settings > Apps > Installed apps**. You can delete the download afterwards.
+   - Choose **No** to run it without installing. "Start with Windows" then points at wherever the exe is.
+3. **Upgrade:** download the newer exe and run it. It offers to upgrade the installed copy and restarts FileSync. Settings are kept.
+   (Upgrading from 1.0.x / 1.1.0: exit the old one from the tray icon first.)
+4. **Uninstall:** **Help > Uninstall FileSync...** in the app, or Windows **Settings > Apps**. Your backups are not touched.
 
-- **From Releases (recommended):** download `FileSync.exe` from the latest release on the repo's **Releases** page. Each version is listed in [CHANGELOG.md](CHANGELOG.md).
-- **From CI:** every push builds `FileSync.exe` on a Windows runner. Download it from the run's *Artifacts* on the repo's Actions tab.
-- **Locally:** install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then:
+Windows SmartScreen may warn that the exe is from an unknown publisher (it isn't code-signed): click **More info > Run anyway**.
 
-```powershell
-.\build.ps1
-```
+### Building from source
 
-This runs the tests and writes `publish\FileSync.exe`. Copy it somewhere permanent (e.g. `C:\Tools\FileSync\`) before you enable "start with Windows", because the startup entry points at the exe's current location.
-
-To upgrade, exit FileSync from the tray, replace `FileSync.exe` and start it again. Settings are kept. The running version is shown in the window title.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then run `.\build.ps1`. It runs the tests and writes
+`publish\FileSync.exe`. Every push also builds the exe on a Windows runner (repo **Actions** tab > run > *Artifacts*).
 
 ## Using it
 
@@ -58,9 +59,11 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 
 | Path | Contents |
 |---|---|
-| `%APPDATA%\FileSync\settings.json` | Pairs and options |
+| `%LOCALAPPDATA%\Programs\FileSync\FileSync.exe` | The installed app |
+| `%APPDATA%\FileSync\settings.json` | Pairs and options (including theme) |
 | `%LOCALAPPDATA%\FileSync\logs\` | Daily activity logs (kept 14 days) |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FileSync` | Start-at-sign-in entry |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FileSync` | Installed apps entry |
 
 ## Project layout
 

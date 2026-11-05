@@ -5,6 +5,26 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync.exe` attached.
 
+## [1.2.0] - 2026-11-05
+
+### Added
+- Built-in per-user install. Running a downloaded `FileSync.exe` offers to install it to `%LOCALAPPDATA%\Programs\FileSync`
+  (no admin rights), with a Start menu shortcut and an entry in **Settings > Apps > Installed apps** for uninstalling.
+  Running a newer download offers to upgrade in place and restarts FileSync. Settings are kept.
+- Uninstall from **Help > Uninstall FileSync...** or from Windows Settings. Backup drives are never touched; you choose whether
+  to keep FileSync's settings and logs.
+- Dark mode: **Theme** setting (Follow Windows / Light / Dark) at the bottom of the main window. It takes effect after a restart,
+  which FileSync offers to do for you.
+- **Help > About** shows the version and where FileSync is installed, along with its settings and logs.
+
+### Fixed
+- Renaming a file and then quickly renaming or moving its folder could move the file to trash and copy it again. The result was
+  correct, but the work was wasted. Paths whose parent folder has also gone are now left to the folder's own event.
+
+### Upgrading from 1.0.x / 1.1.0
+- Exit the running FileSync from its tray icon first (older versions can't be closed by the installer), then run the new exe and
+  choose **Yes** to install. The startup entry then points at the installed copy, so you can delete the download.
+
 ## [1.1.0] - 2026-11-05
 
 ### Added

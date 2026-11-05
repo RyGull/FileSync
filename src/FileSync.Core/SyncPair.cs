@@ -46,8 +46,13 @@ public sealed class SyncPair
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? $"{SourcePath} -> {DestinationPath}" : Name;
 }
 
+public enum ThemeMode { System, Light, Dark }
+
 public sealed class AppSettings
 {
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ThemeMode>))]
+    public ThemeMode Theme { get; set; } = ThemeMode.System;
+
     public List<SyncPair> Pairs { get; set; } = [];
     public bool StartWithWindows { get; set; } = true;
 }

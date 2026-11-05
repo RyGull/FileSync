@@ -237,6 +237,12 @@ public sealed class MirrorEngine
             // Re-check the root right before deleting: the drive may have vanished mid-batch.
             if (!Directory.Exists(SourceRoot))
                 throw new SyncUnavailableException($"Source is not available: {SourceRoot}");
+
+            // If the parent folder is gone too, it was renamed/moved/deleted and that folder's own event handles this
+            // path. Removing it here would trash the file only for the folder rename to copy it back.
+            var parent = Path.GetDirectoryName(rel);
+            if (!string.IsNullOrEmpty(parent) && !Directory.Exists(SrcPath(parent))) return;
+
             RemoveFromDestination(rel, result, overwrite: false);
         }
     }

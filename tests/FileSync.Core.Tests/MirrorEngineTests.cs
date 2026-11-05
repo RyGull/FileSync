@@ -202,6 +202,43 @@ public class MirrorEngineTests : IDisposable
     }
 
     [Fact]
+    public void Stale_event_for_a_file_whose_folder_was_renamed_does_not_trash_it()
+    {
+        TempTree.Write(_t.Src(Sep("folder/a.txt")), "a");
+        Engine().FullSync(false, default);
+        Directory.Move(_t.Src("folder"), _t.Src("renamed"));
+
+        // An event for the old child path arrives in an earlier batch than the folder rename.
+        var first = Engine().ApplyChanges([new(ChangeKind.Changed, Sep("folder/a.txt"))], false, default);
+        var second = Engine().ApplyChanges([new(ChangeKind.Renamed, "renamed", "folder")], false, default);
+
+        Assert.Equal(0, first.Removed);
+        Assert.Equal(1, second.Moved);
+        Assert.Equal(0, second.Copied);
+        Assert.Equal("a", File.ReadAllText(_t.Dst(Sep("renamed/a.txt"))));
+        Assert.Empty(_t.TrashFiles());
+    }
+
+    [Fact]
+    public void Deleted_folder_with_child_events_is_still_removed()
+    {
+        TempTree.Write(_t.Src(Sep("folder/sub/a.txt")), "a");
+        TempTree.Write(_t.Src("keep.txt"), "k");
+        Engine().FullSync(false, default);
+        Directory.Delete(_t.Src("folder"), true);
+
+        Engine().ApplyChanges(
+        [
+            new(ChangeKind.Deleted, Sep("folder/sub/a.txt")),
+            new(ChangeKind.Deleted, Sep("folder/sub")),
+            new(ChangeKind.Deleted, "folder"),
+        ], false, default);
+
+        Assert.False(Directory.Exists(_t.Dst("folder")));
+        Assert.Single(_t.TrashFiles());
+    }
+
+    [Fact]
     public void Delete_plus_create_is_detected_as_a_move()
     {
         TempTree.Write(_t.Src(Sep("inbox/photo.jpg")), "jpeg-bytes");

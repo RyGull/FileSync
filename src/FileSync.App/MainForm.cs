@@ -25,6 +25,7 @@ internal sealed class MainForm : Form
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ExitRequested { get; set; }
     public event Action? HiddenToTray;
+    public event Action? RestartRequested;
 
     public MainForm(SyncManager manager, AppSettings settings, FileLog log, Action saveAndApply)
     {
@@ -49,20 +50,24 @@ internal sealed class MainForm : Form
         _approveButton = new ToolStripButton("Approve deletions", null, (_, _) => ApproveSelected())
         {
             ToolTipText = "Continue a sync that was stopped because it would remove a large part of the backup",
-            ForeColor = Color.DarkOrange,
+            ForeColor = Theme.Warning,
         };
         _reviewButton = new ToolStripButton("Review changes...", null, (_, _) => ReviewSelected())
         {
             ToolTipText = "See exactly what the first sync will copy, update and move to trash, then approve it",
-            ForeColor = Color.DarkOrange,
+            ForeColor = Theme.Warning,
             Font = new Font(Font, FontStyle.Bold),
         };
         _openButton = new ToolStripDropDownButton("Open");
         _openButton.DropDownItems.Add("Source folder", null, (_, _) => OpenFolder(Selected()?.Pair.SourcePath));
         _openButton.DropDownItems.Add("Backup folder", null, (_, _) => OpenFolder(Selected()?.Pair.DestinationPath));
         _openButton.DropDownItems.Add("Trash (deleted && overwritten files)", null, (_, _) => OpenFolder(Selected()?.TrashRoot));
-        var logsButton = new ToolStripButton("Logs", null, (_, _) => OpenFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync", "logs")));
-        toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _reviewButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton]);
+        var logsButton = new ToolStripButton("Logs", null, (_, _) => OpenFolder(Installer.LogDirectory));
+        var helpButton = new ToolStripDropDownButton("Help") { Alignment = ToolStripItemAlignment.Right };
+        helpButton.DropDownItems.Add("About FileSync", null, (_, _) => ShowAbout());
+        helpButton.DropDownItems.Add(new ToolStripSeparator());
+        helpButton.DropDownItems.Add("Uninstall FileSync...", null, (_, _) => StartUninstall());
+        toolbar.Items.AddRange([addButton, _editButton, _removeButton, new ToolStripSeparator(), _syncButton, _pauseButton, _reviewButton, _approveButton, new ToolStripSeparator(), _openButton, logsButton, helpButton]);
 
         // ---- pair list ----
         _list = new ListView
@@ -114,8 +119,21 @@ internal sealed class MainForm : Form
             _settings.StartWithWindows = _startWithWindows.Checked;
             _saveAndApply();
         };
+        var themeLabel = new Label { Text = "Theme:", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var theme = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        theme.Items.AddRange(["Follow Windows", "Light", "Dark"]);
+        theme.SelectedIndex = (int)_settings.Theme;
+        theme.SelectedIndexChanged += (_, _) => ChangeTheme((ThemeMode)theme.SelectedIndex);
+
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 36 };
         footer.Controls.Add(_startWithWindows);
+        footer.Controls.Add(themeLabel);
+        footer.Controls.Add(theme);
+        footer.Layout += (_, _) =>
+        {
+            theme.Location = new Point(footer.ClientSize.Width - theme.Width - 8, 6);
+            themeLabel.Location = new Point(theme.Left - themeLabel.Width - 4, 10);
+        };
 
         Controls.Add(split);
         Controls.Add(footer);
@@ -273,6 +291,33 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void ChangeTheme(ThemeMode mode)
+    {
+        if (_settings.Theme == mode) return;
+        _settings.Theme = mode;
+        _saveAndApply();
+        var answer = MessageBox.Show(this, "The theme is applied when FileSync starts. Restart FileSync now?\n\nSyncing resumes automatically.",
+            "Theme", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer == DialogResult.Yes) RestartRequested?.Invoke();
+    }
+
+    private void ShowAbout()
+    {
+        var location = Installer.IsRunningInstalledCopy
+            ? $"Installed in {Installer.InstallDirectory}"
+            : $"Running without installing from {Path.GetDirectoryName(Environment.ProcessPath)}";
+        MessageBox.Show(this,
+            $"FileSync {AppInfo.Version}\nReal-time one-way drive mirror\n\n{location}\n\n" +
+            $"Settings: {SettingsStore.DefaultPath}\nLogs: {Installer.LogDirectory}",
+            "About FileSync", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void StartUninstall()
+    {
+        // A separate process runs the uninstall so it can stop this one and remove the exe.
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--uninstall") { UseShellExecute = false });
+    }
+
     private void OpenFolder(string? path)
     {
         if (string.IsNullOrEmpty(path)) return;
@@ -338,9 +383,9 @@ internal sealed class MainForm : Form
 
     private static Color StateColor(PairState state) => state switch
     {
-        PairState.Idle => Color.FromArgb(30, 120, 50),
-        PairState.Syncing => Color.FromArgb(20, 90, 170),
-        PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending => Color.FromArgb(190, 80, 0),
+        PairState.Idle => Theme.Good,
+        PairState.Syncing => Theme.Busy,
+        PairState.SafetyStop or PairState.Error or PairState.Unavailable or PairState.ReviewPending => Theme.Warning,
         _ => SystemColors.GrayText,
     };
 }

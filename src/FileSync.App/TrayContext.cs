@@ -17,9 +17,11 @@ internal sealed class TrayContext : ApplicationContext
     private volatile bool _statusDirty = true;
     private bool _hideHintShown;
 
-    public TrayContext(bool startMinimized, EventWaitHandle showWindowSignal)
+    private readonly RegisteredWaitHandle _exitWait;
+
+    public TrayContext(bool startMinimized, EventWaitHandle showWindowSignal, EventWaitHandle exitSignal)
     {
-        _log = new FileLog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync", "logs"));
+        _log = new FileLog(Installer.LogDirectory);
         _log.Info("", $"FileSync {AppInfo.Version} starting");
         _settings = LoadSettings();
         _manager = new SyncManager(_log);
@@ -27,6 +29,7 @@ internal sealed class TrayContext : ApplicationContext
 
         _form = new MainForm(_manager, _settings, _log, SaveAndApply);
         _form.HiddenToTray += OnFormHidden;
+        _form.RestartRequested += Restart;
         _ = _form.Handle; // create the window handle so it can receive Invoke calls while hidden
 
         _pauseAllItem = new ToolStripMenuItem("Pause all", null, (_, _) => TogglePauseAll());
@@ -54,6 +57,9 @@ internal sealed class TrayContext : ApplicationContext
         // A second launch of the exe signals this event instead of starting another copy.
         _showWindowWait = ThreadPool.RegisterWaitForSingleObject(showWindowSignal,
             (_, _) => _form.BeginInvoke((MethodInvoker)ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
+        // An installer upgrade or uninstall signals this to shut the running copy down cleanly.
+        _exitWait = ThreadPool.RegisterWaitForSingleObject(exitSignal,
+            (_, _) => _form.BeginInvoke((MethodInvoker)ExitApp), null, Timeout.Infinite, executeOnlyOnce: true);
 
         TryApplyStartup();
         _manager.Apply(_settings);
@@ -168,10 +174,18 @@ internal sealed class TrayContext : ApplicationContext
         _form.BringToFront();
     }
 
+    private void Restart()
+    {
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
+        ExitApp();
+    }
+
     private void ExitApp()
     {
+        if (!_tray.Visible) return; // already exiting
         _refreshTimer.Stop();
         _showWindowWait.Unregister(null);
+        _exitWait.Unregister(null);
         _tray.Visible = false;
         _manager.Dispose();
         _form.ExitRequested = true;
