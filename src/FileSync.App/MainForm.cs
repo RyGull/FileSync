@@ -32,7 +32,7 @@ internal sealed class MainForm : Form
         _settings = settings;
         _saveAndApply = saveAndApply;
 
-        Text = "FileSync - drive mirror";
+        Text = $"FileSync {AppInfo.Version} - drive mirror";
         Icon = TrayIcons.InSync;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1100, 650);

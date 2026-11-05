@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <!-- Single source of truth for the app version. Bump on every push to main (see CLAUDE.md). -->
+    <Version>1.0.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -20,6 +20,7 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext(bool startMinimized, EventWaitHandle showWindowSignal)
     {
         _log = new FileLog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync", "logs"));
+        _log.Info("", $"FileSync {AppInfo.Version} starting");
         _settings = LoadSettings();
         _manager = new SyncManager(_log);
         _manager.StatusChanged += _ => _statusDirty = true;
@@ -40,7 +41,7 @@ internal sealed class TrayContext : ApplicationContext
         _tray = new NotifyIcon
         {
             Icon = TrayIcons.Paused,
-            Text = "FileSync",
+            Text = $"FileSync {AppInfo.Version}",
             ContextMenuStrip = menu,
             Visible = true,
         };

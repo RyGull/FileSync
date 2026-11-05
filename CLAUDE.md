@@ -6,6 +6,16 @@ Real-time one-way drive/folder mirror for Windows. WinForms tray app on .NET 10 
 
 - Always commit and push directly to `main`. Do not create feature branches or pull requests unless asked.
 
+## Versioning (required on every push to main that changes the app)
+
+1. Bump `<Version>` in `Directory.Build.props` (the single source of truth) using SemVer:
+   PATCH for fixes, MINOR for new features, MAJOR for breaking changes (e.g. settings.json that older versions can't read).
+2. Add a `## [X.Y.Z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` (Added / Changed / Fixed / Removed).
+   CI fails the release if that section is missing.
+3. Push to `main`. CI tests, builds `FileSync.exe`, tags `vX.Y.Z` and creates a GitHub Release with the changelog section as
+   notes. If the tag already exists, no release is made, so docs/CI-only pushes may skip the bump.
+4. After pushing, check the Actions run succeeded and the release exists.
+
 ## Layout
 
 - `src/FileSync.Core`: sync engine with no UI dependencies (net10.0, testable on Linux)

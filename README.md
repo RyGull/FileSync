@@ -6,7 +6,8 @@ Real-time, one-way mirror of a drive or folder to another local drive, for Windo
 
 FileSync is a single self-contained `FileSync.exe`, so no .NET install is needed to run it.
 
-- **From CI:** every push builds `FileSync.exe` on a Windows runner. Download it from the run's *Artifacts* (`FileSync-win-x64`) on the repo's Actions tab.
+- **From Releases (recommended):** download `FileSync.exe` from the latest release on the repo's **Releases** page. Each version is listed in [CHANGELOG.md](CHANGELOG.md).
+- **From CI:** every push builds `FileSync.exe` on a Windows runner. Download it from the run's *Artifacts* on the repo's Actions tab.
 - **Locally:** install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then:
 
 ```powershell
@@ -14,6 +15,8 @@ FileSync is a single self-contained `FileSync.exe`, so no .NET install is needed
 ```
 
 This runs the tests and writes `publish\FileSync.exe`. Copy it somewhere permanent (e.g. `C:\Tools\FileSync\`) before you enable "start with Windows", because the startup entry points at the exe's current location.
+
+To upgrade, exit FileSync from the tray, replace `FileSync.exe` and start it again. Settings are kept. The running version is shown in the window title.
 
 ## Using it
 
