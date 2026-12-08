@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --title: #202020; --control: #202020; --window: #2b2b2b; --border: #3c3c3c; --header: #2f2f2f;
+    --text: #e8e8e8; --gray: #9a9a9a; --good: rgb(120,205,130); --busy: rgb(110,175,245); --warn: rgb(245,165,80);
+    --sel: #1f4e79; --accent: #3b8ee8;
+  }
+  html, body { margin: 0; background: transparent; }
+  body { font-family: Inter, "Segoe UI", sans-serif; font-size: 12px; color: var(--text); -webkit-font-smoothing: antialiased; }
+  .shot { padding: 28px; display: inline-block; }
+  .win { background: var(--control); border: 1px solid #454545; border-radius: 8px; overflow: hidden;
+         box-shadow: 0 12px 32px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3); display: flex; flex-direction: column; }
+  .titlebar { height: 32px; background: var(--title); display: flex; align-items: center; padding-left: 10px; flex: none; }
+  .titlebar .t { flex: 1; margin-left: 8px; font-size: 12px; }
+  .titlebar .ctl { width: 46px; height: 32px; display: flex; align-items: center; justify-content: center; color: #ddd; }
+  .titlebar .ctl svg { width: 10px; height: 10px; }
+  .toolbar { display: flex; align-items: center; padding: 4px 6px; gap: 2px; background: var(--control); border-bottom: 1px solid #2c2c2c; flex: none; }
+  .tb { padding: 4px 8px; border-radius: 3px; white-space: nowrap; }
+  .tb.dis { color: #6d6d6d; }
+  .tb.dd::after { content: ""; display: inline-block; margin-left: 6px; border: 4px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 2px; }
+  .sep { width: 1px; height: 18px; background: #444; margin: 0 4px; }
+  .spacer { flex: 1; }
+  table { border-collapse: collapse; table-layout: fixed; }
+  .lv { background: var(--window); overflow: hidden; }
+  .lv th { font-weight: normal; text-align: left; padding: 4px 6px; background: var(--header); border-right: 1px solid #444; border-bottom: 1px solid #444; color: #d6d6d6; white-space: nowrap; overflow: hidden; }
+  .lv td { padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 17px; }
+  .lv tr.sel td { background: var(--sel); }
+  .good { color: var(--good); } .busy { color: var(--busy); } .warn { color: var(--warn); } .gray { color: var(--gray); }
+  .r { text-align: right !important; }
+  .label-bold { font-weight: 600; padding: 6px 4px 4px; }
+  .log { font-variant-ligatures: none; background: var(--window); font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px; line-height: 16px; padding: 3px 4px; white-space: pre; overflow: hidden; border: 1px solid #3a3a3a; }
+  .splitter { height: 5px; background: var(--control); }
+  .footer { height: 36px; display: flex; align-items: center; padding: 0 8px; flex: none; }
+  .check { display: inline-flex; align-items: center; gap: 7px; }
+  .box { width: 13px; height: 13px; border-radius: 3px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+  .box.off { background: transparent; border: 1px solid #8a8a8a; width: 11px; height: 11px; }
+  .combo { width: 128px; height: 21px; border: 1px solid #5a5a5a; background: #2d2d2d; border-radius: 3px; display: inline-flex; align-items: center; padding: 0 6px; position: relative; }
+  .combo::after { content: ""; position: absolute; right: 7px; top: 8px; border: 4px solid transparent; border-top-color: #ccc; border-bottom: 0; }
+  .status { height: 22px; display: flex; align-items: center; padding: 0 8px; border-top: 1px solid #333; background: var(--control); flex: none; gap: 10px; }
+  .status .lab { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pbar { width: 220px; height: 13px; background: #3a3a3a; border-radius: 2px; overflow: hidden; }
+  .pbar div { height: 100%; background: #3a9b4c; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 23px; padding: 0 12px; border: 1px solid #5a5a5a; background: #333; border-radius: 4px; white-space: nowrap; }
+  .btn.primary { border-color: var(--accent); }
+  .input { height: 21px; border: 1px solid #5a5a5a; border-bottom-color: #8a8a8a; background: #2d2d2d; border-radius: 3px; display: flex; align-items: center; padding: 0 6px; }
+  .num { width: 66px; justify-content: space-between; }
+  .num::after { content: "⌃⌄"; font-size: 8px; color: #aaa; letter-spacing: -1px; writing-mode: vertical-lr; }
+  .form { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; row-gap: 6px; align-items: center; padding: 10px 12px; }
+  .hint { color: var(--gray); margin-left: 6px; }
+  .rowflex { display: flex; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- ======================= MAIN WINDOW ======================= -->
+<div class="shot" id="main">
+<div class="win" style="width:1100px;height:650px">
+  <div class="titlebar">
+    <svg width="16" height="16" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="rgb(46,160,67)"/><path d="M8 12h13" stroke="#fff" stroke-width="3"/><path d="M19 7.5l5 4.5-5 4.5z" fill="#fff"/><path d="M24 20H11" stroke="#fff" stroke-width="3"/><path d="M13 15.5l-5 4.5 5 4.5z" fill="#fff"/></svg>
+    <div class="t">FileSync 1.7.0 - drive mirror</div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#ddd"/></svg></div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1" fill="none" stroke="#ddd"/></svg></div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#ddd"/></svg></div>
+  </div>
+  <div class="toolbar">
+    <span class="tb">Add pair...</span><span class="tb">Edit...</span><span class="tb">Remove</span>
+    <span class="sep"></span>
+    <span class="tb">Sync now</span><span class="tb">Pause</span>
+    <span class="sep"></span>
+    <span class="tb dd">Open</span><span class="tb">Logs</span>
+    <span class="spacer"></span><span class="tb dd">Help</span>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <div class="lv" style="height:220px">
+      <table style="width:1090px">
+        <colgroup><col style="width:130px"><col style="width:180px"><col style="width:140px"><col style="width:100px"><col style="width:415px"><col style="width:125px"></colgroup>
+        <tr><th>Name</th><th>Source</th><th>Backup</th><th>State</th><th>Status</th><th>Last full scan</th></tr>
+        <tr class="good"><td>Data drive</td><td>D:\</td><td>E:\</td><td>In sync</td><td>Watching - in sync (next full scan 03:00)</td><td>2026-12-08 03:00</td></tr>
+        <tr class="busy sel"><td>Media</td><td>M:\</td><td>G:\Media Backup</td><td>Syncing</td><td>Copying 1,235 / 10,000 files · 45 GB / 380 GB (12%) · 120 MB/s · ~47 min left · Holiday 2025.mkv 34%</td><td>2026-12-07 03:00</td></tr>
+        <tr class="good"><td>Documents</td><td>C:\Users\you\Documents</td><td>F:\Docs</td><td>In sync</td><td>Watching - in sync (last change 14:32:07)</td><td>2026-12-08 03:00</td></tr>
+        <tr class="warn"><td>Projects</td><td>C:\Projects</td><td>F:\Projects</td><td>Review needed</td><td>Review needed: 8,412 to copy, 26 to update, 3 to remove. Click 'Review changes'.</td><td></td></tr>
+      </table>
+    </div>
+    <div class="splitter"></div>
+    <div style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="label-bold">Activity</div>
+      <div class="log" style="flex:1">2026-12-08 14:31:58 [INFO] Documents: Updated Finance\Budget 2027.xlsx
+2026-12-08 14:32:03 [INFO] Documents: Renamed Notes\Draft.docx -> Notes\Proposal v2.docx
+2026-12-08 14:32:07 [INFO] Documents: Removed Downloads\old-installer.msi (moved to trash)
+2026-12-08 14:32:07 [INFO] Documents: Changes applied: 1 copied, 1 updated, 1 moved/renamed, 1 removed, 0 error(s)
+2026-12-08 14:33:40 [INFO] Projects: Started: C:\Projects -> F:\Projects
+2026-12-08 14:33:52 [INFO] Projects: Preview ready: 8,412 to copy, 26 to update, 3 to move to trash
+2026-12-08 14:34:10 [INFO] Media: Copied Photos\2025\Lisbon\IMG_4471.jpg
+2026-12-08 14:34:10 [INFO] Media: Copied Photos\2025\Lisbon\IMG_4472.jpg
+2026-12-08 14:34:11 [INFO] Media: Copied Photos\2025\Lisbon\IMG_4473.jpg
+2026-12-08 14:34:26 [INFO] Media: Copied Music\Live Sessions\Track 01.flac
+2026-12-08 14:34:39 [INFO] Media: Copied Videos\Holiday 2024.mkv
+2026-12-08 14:34:39 [INFO] Media: Moved Videos\Unsorted\clip_0192.mp4 -> Videos\Family\Birthday.mp4
+2026-12-08 14:34:41 [INFO] Media: Copied Videos\Holiday 2025 - trailer.mp4</div>
+    </div>
+  </div>
+  <div class="footer">
+    <span class="check"><span class="box"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1.5 5.2l2.4 2.4L8.6 2.6" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span>Start FileSync when I sign in to Windows (runs in the system tray)</span>
+    <span class="spacer"></span><span style="margin-right:6px">Theme:</span><span class="combo">Follow Windows</span>
+  </div>
+  <div class="status"><span class="lab">Media: copying Videos\Holiday 2025.mkv (34% of 2 GB)</span><span class="pbar"><div style="width:12%"></div></span></div>
+</div>
+</div>
+
+<!-- ======================= PREVIEW / REVIEW DIALOG ======================= -->
+<div class="shot" id="preview">
+<div class="win" style="width:1000px;height:600px">
+  <div class="titlebar">
+    <div class="t" style="margin-left:2px">Review first sync - Projects</div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1" fill="none" stroke="#ddd"/></svg></div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#ddd"/></svg></div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;padding:10px;min-height:0">
+    <div style="line-height:17px;white-space:pre;margin-bottom:12px">Source: C:\Projects      Backup: F:\Projects      Scanned: 2026-12-08 14:33:52 (8,451 source files)
+Nothing has been changed yet. Approving will:
+   • Copy 8,412 new file(s) to the backup (14.2 GB)
+   • Update 26 file(s) that differ (318.4 MB); the backup's old versions go to trash
+   • Move 3 file(s) that are only on the backup to trash (1.2 MB, 4.6% of the backup); kept 30 days in .filesync-trash
+   • Create 1,027 folder(s)</div>
+    <div class="rowflex" style="margin-bottom:8px;gap:6px">
+      <span>Show:</span><span class="combo" style="width:246px">Everything (1,131)</span><span class="btn">Export to CSV...</span>
+    </div>
+    <div class="lv" style="flex:1;border:1px solid #3a3a3a">
+      <table style="width:980px">
+        <colgroup><col style="width:120px"><col style="width:640px"><col style="width:100px"><col style="width:70px"><col></colgroup>
+        <tr><th>Action</th><th>Path</th><th class="r">Size</th><th class="r">Files</th><th></th></tr>
+        <tr class="warn"><td>Move to trash</td><td>Website\build\old-bundle.js</td><td class="r">812.3 KB</td><td class="r">1</td><td></td></tr>
+        <tr class="warn"><td>Move to trash</td><td>Website\build\old-bundle.js.map</td><td class="r">402.6 KB</td><td class="r">1</td><td></td></tr>
+        <tr class="warn"><td>Move to trash</td><td>Website\build\old-styles.css</td><td class="r">12.4 KB</td><td class="r">1</td><td></td></tr>
+        <tr class="busy"><td>Update</td><td>Web App\src\api\orders.php</td><td class="r">18.2 KB</td><td class="r">1</td><td></td></tr>
+        <tr class="busy"><td>Update</td><td>Web App\README.md</td><td class="r">6.1 KB</td><td class="r">1</td><td></td></tr>
+        <tr class="busy"><td>Update</td><td>Designs\Brochure.psd</td><td class="r">302.7 MB</td><td class="r">1</td><td></td></tr>
+        <tr><td>Copy</td><td>Archive\2024\</td><td class="r">6.8 GB</td><td class="r">3,904</td><td></td></tr>
+        <tr><td>Copy</td><td>Designs\Logos\</td><td class="r">212.5 MB</td><td class="r">148</td><td></td></tr>
+        <tr><td>Copy</td><td>Web App\vendor\</td><td class="r">96.3 MB</td><td class="r">2,671</td><td></td></tr>
+        <tr><td>Copy</td><td>Recipe App\</td><td class="r">41.9 MB</td><td class="r">612</td><td></td></tr>
+        <tr><td>Copy</td><td>Video\Tutorials\Part 1.mp4</td><td class="r">4.1 GB</td><td class="r">1</td><td></td></tr>
+        <tr><td>Copy</td><td>Video\Tutorials\Part 2.mp4</td><td class="r">2.9 GB</td><td class="r">1</td><td></td></tr>
+        <tr><td>Copy</td><td>Website\assets\</td><td class="r">88.0 MB</td><td class="r">1,047</td><td></td></tr>
+        <tr><td>Copy</td><td>Website\index.html</td><td class="r">9.8 KB</td><td class="r">1</td><td></td></tr>
+        <tr><td>Copy</td><td>Website\robots.txt</td><td class="r">68 B</td><td class="r">1</td><td></td></tr>
+      </table>
+    </div>
+    <div class="rowflex" style="justify-content:flex-end;gap:8px;padding-top:10px">
+      <span class="btn primary" style="padding:0 18px">Approve and start syncing</span><span class="btn">Re-scan</span><span class="btn">Decide later</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ======================= ADD PAIR DIALOG ======================= -->
+<div class="shot" id="pair">
+<div class="win" style="width:820px;height:560px">
+  <div class="titlebar">
+    <div class="t" style="margin-left:2px">Add sync pair</div>
+    <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#ddd"/></svg></div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <div class="form" style="flex:1;grid-template-rows:repeat(8,auto) 1fr auto auto">
+      <span>Name:</span><span class="input">Projects</span><span></span>
+      <span>Source (primary):</span><span class="input">C:\Projects</span><span class="btn">Browse...</span>
+      <span>Backup (destination):</span><span class="input">F:\Projects</span><span class="btn">Browse...</span>
+      <span>Keep deleted files:</span><span class="rowflex"><span class="input num">30</span><span class="hint">days in the backup's .filesync-trash folder (0 = delete permanently)</span></span><span></span>
+      <span>Full re-scan every:</span><span class="rowflex"><span class="input num" style="color:#777">1440</span><span class="hint">minutes (1440 = daily). Catches anything the live watcher missed.</span></span><span></span>
+      <span></span><span class="rowflex"><span class="check"><span class="box"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1.5 5.2l2.4 2.4L8.6 2.6" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span>Instead, run it once a day at</span><span class="input num" style="margin-left:8px">03:00</span><span class="hint">e.g. when the PC is on but idle</span></span><span></span>
+      <span>Safety stop above:</span><span class="rowflex"><span class="input num">50</span><span class="hint">% of the backup removed in one scan (0 = off)</span></span><span></span>
+      <span>Skip files larger than:</span><span class="rowflex"><span class="input num">0.0</span><span class="hint">GB - e.g. VeraCrypt containers (0 = no limit)</span></span><span></span>
+      <span style="align-self:start;margin-top:4px">Exclude:</span><span class="input" style="align-items:flex-start;padding:4px 6px;height:auto;align-self:stretch;white-space:pre;line-height:16px;min-height:80px">Thumbs.db
+~$*
+node_modules
+*.bak
+\Website\drafts</span><span class="btn" style="align-self:start">Choose...</span>
+      <span></span><span class="gray" style="line-height:16px;white-space:nowrap;grid-column:span 2;font-size:11.5px">Click Choose... to tick/untick files and folders, or type one pattern per line (* and ? wildcards).<br>A name (Thumbs.db, *.tmp) matches anywhere; a path (\Private\Vault, Projects\*\bin) matches from the source root.<br>Excluded items are left alone on BOTH drives. Recycle Bin and System Volume Information are always skipped.</span>
+      <span></span><span class="check"><span class="box"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1.5 5.2l2.4 2.4L8.6 2.6" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span>Enabled</span><span></span>
+    </div>
+    <div class="rowflex" style="justify-content:flex-end;gap:8px;padding:0 12px 12px">
+      <span class="btn primary" style="width:64px">OK</span><span class="btn" style="width:64px">Cancel</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="shot" id="tray">
+<div style="position:relative;width:420px;height:100px">
+  <div style="position:absolute;right:70px;top:0;background:#2b2b2b;border:1px solid #454545;border-radius:6px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.45);white-space:nowrap">FileSync - 12% copied, ~47 min left</div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:48px;background:#1c1c1c;border:1px solid #3a3a3a;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;gap:16px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
+    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 4l5 4-5 4" stroke="#ccc" stroke-width="1.4" fill="none" transform="rotate(-90 8 8)"/></svg>
+    <div style="position:relative;width:30px;height:30px;border-radius:4px;background:#333;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="rgb(32,120,200)"/><path d="M8 12h13" stroke="#fff" stroke-width="3"/><path d="M19 7.5l5 4.5-5 4.5z" fill="#fff"/><path d="M24 20H11" stroke="#fff" stroke-width="3"/><path d="M13 15.5l-5 4.5 5 4.5z" fill="#fff"/></svg>
+    </div>
+    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#ddd"/><path d="M11 5.5a3.5 3.5 0 010 5" stroke="#ddd" fill="none" stroke-width="1.2"/></svg>
+    <div style="text-align:right;line-height:16px;font-size:11.5px">14:34<br>08/12/2026</div>
+  </div>
+</div>
+</div>
+</body>
+</html>

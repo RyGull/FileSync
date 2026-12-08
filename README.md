@@ -2,6 +2,26 @@
 
 Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). FileSync keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
+## Screenshots
+
+<sub>Mockups drawn from the app's real layout and wording, with sample data. Shown in the dark theme; FileSync follows the Windows light/dark setting.</sub>
+
+**Main window:** every pair at a glance, live copy progress and an activity log.
+
+<img src="docs/screenshots/main.png" alt="FileSync main window with four sync pairs: two in sync, one copying with progress, one waiting for review" width="860">
+
+**Review before the first sync:** a read-only preview of exactly what will be copied, updated and moved to trash. Nothing changes until you approve.
+
+<img src="docs/screenshots/preview.png" alt="Review first sync dialog listing files to copy, update and move to trash" width="760">
+
+**Adding a pair:** source, backup, trash retention, scan schedule, safety stop, size limit and exclusions.
+
+<img src="docs/screenshots/pair.png" alt="Add sync pair dialog" width="620">
+
+**System tray:** the icon is green when in sync, blue while syncing, orange when something needs you and grey when paused.
+
+<img src="docs/screenshots/tray.png" alt="FileSync tray icon with a progress tooltip" width="380">
+
 ## Install
 
 1. Download `FileSync-<version>.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
