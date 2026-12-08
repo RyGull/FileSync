@@ -104,3 +104,8 @@ src/FileSync.Core    sync engine (no UI): MirrorEngine, PairSyncer (watcher + qu
 src/FileSync.App     WinForms tray app
 tests/               xUnit tests, including live FileSystemWatcher tests
 ```
+
+## License
+
+[MIT](LICENSE). FileSync is provided as is, without warranty of any kind. It deletes and overwrites files on the backup drive by design:
+review the preview before approving a pair, and keep another copy of anything you can't afford to lose.
