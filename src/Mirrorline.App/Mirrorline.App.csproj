@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>Mirrorline</AssemblyName>
+    <RootNamespace>Mirrorline.App</RootNamespace>
+    <ApplicationIcon>Mirrorline.ico</ApplicationIcon>
+    <Product>Mirrorline</Product>
+    <Description>Real-time one-way folder mirror for local drives</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mirrorline.Core\Mirrorline.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,29 @@
 # Changelog
 
-All notable changes to FileSync. Versions follow [Semantic Versioning](https://semver.org/):
+All notable changes to Mirrorline (called FileSync up to 1.10.0). Versions follow [Semantic Versioning](https://semver.org/):
 MAJOR for breaking changes (e.g. a settings format that old versions can't read), MINOR for new features, PATCH for fixes.
 
-Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
-(from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
+Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with the exe attached as `FileSync-X.Y.Z.exe`
+(from 1.3.0 on; earlier releases attach `FileSync.exe`). From 2.0.0 the file is `Mirrorline-X.Y.Z.exe`. The exe's file properties carry the same version.
+
+## [2.0.0] - 2026-12-09
+
+### Changed
+- **Renamed from FileSync to Mirrorline.** The exe, window titles, install folder (`%LOCALAPPDATA%\Programs\Mirrorline`),
+  settings and logs folder (`%LOCALAPPDATA%\Mirrorline`), Start menu shortcut, Installed apps entry, sign-in entry and the
+  release file (`Mirrorline-X.Y.Z.exe`) all use the new name, as do the code's projects and namespaces.
+- Names on the backup drives are unchanged (`.filesync-trash`, `.filesync-tmp`, `.filesync-pair`), so existing backups,
+  their trash and their pair markers carry on as they are.
+
+### Added
+- Upgrading from FileSync: the install prompt says it replaces FileSync. Mirrorline stops a running FileSync, moves its
+  settings (from `%LOCALAPPDATA%\FileSync` or the older `%APPDATA%\FileSync`) and its logs, and removes its program
+  folder, Start menu shortcut, Installed apps entry and sign-in entry. Pairs keep their IDs, so no new review is needed.
+- Uninstalling with "delete settings" also removes any leftover FileSync settings folders.
+
+### Notes
+- Major version because the install, settings and single-instance names all change: FileSync 1.x and Mirrorline don't
+  recognise each other's install, so going back to FileSync means reinstalling it and copying `settings.json` back by hand.
 
 ## [1.10.0] - 2026-12-09
 

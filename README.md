@@ -1,14 +1,16 @@
-# FileSync
+# Mirrorline
 
-Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). FileSync keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
+<sub>Formerly **FileSync** (up to 1.10.0). Upgrading replaces the old install and keeps your pairs; see [Install](#install).</sub>
+
+Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). Mirrorline keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
 ## Screenshots
 
-<sub>Mockups drawn from the app's real layout and wording, with sample data. Shown in the dark theme; FileSync follows the Windows light/dark setting.</sub>
+<sub>Mockups drawn from the app's real layout and wording, with sample data. Shown in the dark theme; Mirrorline follows the Windows light/dark setting.</sub>
 
 **Main window:** every pair at a glance, live copy progress and an activity log.
 
-<img src="docs/screenshots/main.png" alt="FileSync main window with four sync pairs: two in sync, one copying with progress, one waiting for review" width="860">
+<img src="docs/screenshots/main.png" alt="Mirrorline main window with four sync pairs: two in sync, one copying with progress, one waiting for review" width="860">
 
 **Review before the first sync:** a read-only preview of exactly what will be copied, updated and moved to trash. Nothing changes until you approve.
 
@@ -20,35 +22,38 @@ Real-time, one-way mirror of a drive or folder to another local drive, for Windo
 
 **System tray:** the icon is green when in sync, blue while syncing, orange when something needs you and grey when paused.
 
-<img src="docs/screenshots/tray.png" alt="FileSync tray icon with a progress tooltip" width="380">
+<img src="docs/screenshots/tray.png" alt="Mirrorline tray icon with a progress tooltip" width="380">
 
 ## Install
 
-1. Download `FileSync-<version>.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
-2. Run it and choose **Yes** to install. It copies itself to `%LOCALAPPDATA%\Programs\FileSync` (per-user, no admin rights)
+1. Download `Mirrorline-<version>.exe` from the latest release on the repo's **Releases** page ([CHANGELOG](CHANGELOG.md)).
+2. Run it and choose **Yes** to install. It copies itself to `%LOCALAPPDATA%\Programs\Mirrorline` (per-user, no admin rights)
    and adds a Start menu shortcut and an entry in **Settings > Apps > Installed apps**. You can delete the download afterwards.
    - Choose **No** to run it without installing. "Start with Windows" then points at wherever the exe is.
-3. **Upgrade:** download the newer exe and run it. It offers to upgrade the installed copy and restarts FileSync. Settings are kept.
-   (Upgrading from 1.0.x / 1.1.0: exit the old one from the tray icon first.)
-4. **Uninstall:** **Help > Uninstall FileSync...** in the app, or Windows **Settings > Apps**. Your backups are not touched.
+3. **Upgrade:** download the newer exe and run it. It offers to upgrade the installed copy and restarts Mirrorline. Settings are kept.
+   **From FileSync** (the name before 2.0.0): run the Mirrorline exe and choose **Yes**. It stops FileSync, moves your pairs
+   and settings over, and removes FileSync's program folder, shortcut, Installed apps entry and sign-in entry. Your backups
+   keep syncing without a new review, because the pairs and their IDs are unchanged.
+   (Upgrading from FileSync 1.0.x / 1.1.0: exit it from the tray icon first.)
+4. **Uninstall:** **Help > Uninstall Mirrorline...** in the app, or Windows **Settings > Apps**. Your backups are not touched.
 
 Windows SmartScreen may warn that the exe is from an unknown publisher (it isn't code-signed): click **More info > Run anyway**.
 
 ### Building from source
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then run `.\build.ps1`. It runs the tests and writes
-`publish\FileSync.exe`. Every push also builds the exe on a Windows runner (repo **Actions** tab > run > *Artifacts*).
+`publish\Mirrorline.exe`. Every push also builds the exe on a Windows runner (repo **Actions** tab > run > *Artifacts*).
 
 ## Using it
 
-1. Run `FileSync.exe` and click **Add pair...**
-2. Choose the source and the backup location, then click OK. FileSync runs a **read-only preview scan** and the pair shows *Review needed*.
+1. Run `Mirrorline.exe` and click **Add pair...**
+2. Choose the source and the backup location, then click OK. Mirrorline runs a **read-only preview scan** and the pair shows *Review needed*.
 3. Click **Review changes**. You'll see every file that would be copied, updated (backup's old version goes to trash), or moved to trash because it's only on the backup. Filter or export the list, then click **Approve and start syncing**. Nothing on either drive is touched until you do. The same review happens if you later change a pair's source or backup path.
-4. Close the window. FileSync keeps running in the tray (green = in sync, blue = syncing (blinks while copying), orange = needs attention,
+4. Close the window. Mirrorline keeps running in the tray (green = in sync, blue = syncing (blinks while copying), orange = needs attention,
    grey = paused). Right-click the tray icon to exit.
 
 ### Seeing what it's doing
-- **Tray icon:** hover it for progress, e.g. "FileSync - 12% copied, ~47 min left". It stays blue for a few seconds after any change.
+- **Tray icon:** hover it for progress, e.g. "Mirrorline - 12% copied, ~47 min left". It stays blue for a few seconds after any change.
 - **Main window:** the Status column shows live progress, e.g.
   `Copying 1,234 / 10,000 files · 45 GB / 380 GB (12%) · 120 MB/s · ~47 min left · film.mkv 34% of 2 GB`.
   The bar along the bottom shows the full path of the file being copied, with a progress bar.
@@ -71,7 +76,7 @@ You can have as many pairs as you like (e.g. `D:\` → `E:\` and `C:\Users\you\D
 
 - **The backup is hands-off.** Both drives are watched, and anything changed directly on the backup is put back to match the
   source. Don't keep other files inside the backup folder; use a separate folder or an exclusion.
-- **Live watching** uses the Windows file-change API (`FileSystemWatcher`). That API can drop events under heavy load, so FileSync also runs a **full comparison** at startup, whenever the watcher reports an overflow, and on a schedule: daily by default,
+- **Live watching** uses the Windows file-change API (`FileSystemWatcher`). That API can drop events under heavy load, so Mirrorline also runs a **full comparison** at startup, whenever the watcher reports an overflow, and on a schedule: daily by default,
   or at a set time (e.g. 03:00) per pair. Nothing changed while the app was closed or paused gets missed.
 - **Drive wear:** live watching causes no disk activity, and a full scan reads only folder listings, never file contents. The
   thing to avoid is waking drives that spin down when idle. Each scheduled scan wakes both drives, which is why the default is
@@ -92,14 +97,14 @@ Per pair, in **Edit...**:
 Skipped and excluded files are ignored on **both** drives, so anything of theirs already on the backup stays as it is.
 
 **VeraCrypt note:** if you *do* want containers backed up, untick **Preserve modification timestamp of file containers** in
-VeraCrypt's Preferences. Otherwise a container's date never changes, and FileSync (like most backup tools) can't tell it was edited.
+VeraCrypt's Preferences. Otherwise a container's date never changes, and Mirrorline (like most backup tools) can't tell it was edited.
 
 ## Safety
 
 A live mirror copies mistakes as faithfully as it copies good changes. These guards keep it from turning a problem on the source into a problem on the backup:
 
 - **Trash with retention (default 30 days):** deleted and overwritten files stay recoverable from `.filesync-trash`, which is purged by day folder. Setting retention to 0 deletes permanently; the app warns you first.
-- **Source unavailable** (drive unplugged, letter changed): syncing pauses and nothing is deleted. FileSync retries every minute.
+- **Source unavailable** (drive unplugged, letter changed): syncing pauses and nothing is deleted. Mirrorline retries every minute.
 - **Source empty but backup isn't:** safety stop.
 - **A scan would remove more than 50% of the backup** (minimum 100 files): safety stop. This catches a different drive mounted at the source's letter.
 - After a safety stop, nothing happens until you click **Approve deletions** (or fix the drive and click **Sync now**).
@@ -117,22 +122,22 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 
 | Path | Contents |
 |---|---|
-| `%LOCALAPPDATA%\Programs\FileSync\FileSync.exe` | The installed app |
-| `%LOCALAPPDATA%\FileSync\settings.json` | Pairs and options (including theme). Per-PC on purpose: pairs name drive letters, so they must not roam with the user profile. Before 1.9.0 this was `%APPDATA%\FileSync\settings.json`; it is moved automatically. |
-| `<backup>\.filesync-pair` | Hidden marker naming the pair this backup belongs to. Don't copy it to another drive. |
-| `%LOCALAPPDATA%\FileSync\logs\` | Daily activity logs (kept 14 days) |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FileSync` | Start-at-sign-in entry |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FileSync` | Installed apps entry |
+| `%LOCALAPPDATA%\Programs\Mirrorline\Mirrorline.exe` | The installed app |
+| `%LOCALAPPDATA%\Mirrorline\settings.json` | Pairs and options (including theme). Per-PC on purpose: pairs name drive letters, so they must not roam with the user profile. Settings from FileSync (`%LOCALAPPDATA%\FileSync\` or, before 1.9.0, `%APPDATA%\FileSync\`) are moved here automatically. |
+| `<backup>\.filesync-pair` | Hidden marker naming the pair this backup belongs to. Don't copy it to another drive. Like `.filesync-trash`, it keeps the old name so backups made before the rename still match. |
+| `%LOCALAPPDATA%\Mirrorline\logs\` | Daily activity logs (kept 14 days) |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Mirrorline` | Start-at-sign-in entry |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mirrorline` | Installed apps entry |
 
 ## Project layout
 
 ```
-src/FileSync.Core    sync engine (no UI): MirrorEngine, PairSyncer (watcher + queue), settings
-src/FileSync.App     WinForms tray app
+src/Mirrorline.Core    sync engine (no UI): MirrorEngine, PairSyncer (watcher + queue), settings
+src/Mirrorline.App     WinForms tray app
 tests/               xUnit tests, including live FileSystemWatcher tests
 ```
 
 ## License
 
-[MIT](LICENSE). FileSync is provided as is, without warranty of any kind. It deletes and overwrites files on the backup drive by design:
+[MIT](LICENSE). Mirrorline is provided as is, without warranty of any kind. It deletes and overwrites files on the backup drive by design:
 review the preview before approving a pair, and keep another copy of anything you can't afford to lose.

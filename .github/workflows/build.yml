@@ -33,10 +33,10 @@ jobs:
           Write-Host "Version $version"
 
       - name: Test
-        run: dotnet test tests/FileSync.Core.Tests -c Release --logger "console;verbosity=normal"
+        run: dotnet test tests/Mirrorline.Core.Tests -c Release --logger "console;verbosity=normal"
 
       - name: Publish
-        run: dotnet publish src/FileSync.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+        run: dotnet publish src/Mirrorline.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 
       - name: Verify exe version info
         # The installer compares FileVersionInfo of the installed exe to decide on upgrades, so it must be stamped.
@@ -44,16 +44,16 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $info = (Get-Item publish/FileSync.exe).VersionInfo
+          $info = (Get-Item publish/Mirrorline.exe).VersionInfo
           Write-Host "FileVersion=$($info.FileVersion) ProductVersion=$($info.ProductVersion)"
-          if (-not "$($info.ProductVersion)".StartsWith($env:VERSION)) { throw "FileSync.exe ProductVersion '$($info.ProductVersion)' does not match $env:VERSION" }
-          # Versioned file name for downloads; the installer always installs it as FileSync.exe.
-          Copy-Item publish/FileSync.exe "publish/FileSync-$env:VERSION.exe"
+          if (-not "$($info.ProductVersion)".StartsWith($env:VERSION)) { throw "Mirrorline.exe ProductVersion '$($info.ProductVersion)' does not match $env:VERSION" }
+          # Versioned file name for downloads; the installer always installs it as Mirrorline.exe.
+          Copy-Item publish/Mirrorline.exe "publish/Mirrorline-$env:VERSION.exe"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: FileSync-${{ steps.version.outputs.version }}-win-x64
-          path: publish/FileSync-${{ steps.version.outputs.version }}.exe
+          name: Mirrorline-${{ steps.version.outputs.version }}-win-x64
+          path: publish/Mirrorline-${{ steps.version.outputs.version }}.exe
 
   release:
     # Only this job gets write access, and only for pushes to main (never for pull requests).
@@ -69,7 +69,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: FileSync-${{ needs.windows.outputs.version }}-win-x64
+          name: Mirrorline-${{ needs.windows.outputs.version }}-win-x64
 
       - name: Create GitHub Release (once per version)
         shell: pwsh
@@ -91,4 +91,4 @@ jobs:
           if (-not $match.Success) { throw "CHANGELOG.md has no section for [$env:VERSION]" }
           $match.Groups[1].Value.Trim() | Set-Content release-notes.md
 
-          gh release create $tag "FileSync-$env:VERSION.exe" --target $env:GITHUB_SHA --title "FileSync $env:VERSION" --notes-file release-notes.md
+          gh release create $tag "Mirrorline-$env:VERSION.exe" --target $env:GITHUB_SHA --title "Mirrorline $env:VERSION" --notes-file release-notes.md
