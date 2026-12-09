@@ -31,6 +31,17 @@ internal sealed class PreviewForm : Form
         if (plan.SourceEmpty || (plan.RemovePercent > pair.MassDeleteSafetyPercent && pair.MassDeleteSafetyPercent > 0 && plan.RemoveFiles >= 100))
             summary.ForeColor = Theme.Warning;
 
+        // ---- source and backup, in the brand colours ----
+        var paths = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = Padding.Empty, Padding = new Padding(0, 0, 0, 4) };
+        var bold = new Font(Font, FontStyle.Bold);
+        paths.Controls.AddRange(
+        [
+            new Label { Text = "Source:", AutoSize = true, ForeColor = Theme.Source, Font = bold, Margin = new Padding(0, 0, 2, 0) },
+            new Label { Text = pair.SourcePath, AutoSize = true, UseMnemonic = false, ForeColor = Theme.Source, Margin = new Padding(0, 0, 24, 0) },
+            new Label { Text = "Backup:", AutoSize = true, ForeColor = Theme.Backup, Font = bold, Margin = new Padding(0, 0, 2, 0) },
+            new Label { Text = pair.DestinationPath, AutoSize = true, UseMnemonic = false, ForeColor = Theme.Backup, Margin = Padding.Empty },
+        ]);
+
         // ---- filter row ----
         _filter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         _filter.Items.AddRange(
@@ -76,6 +87,7 @@ internal sealed class PreviewForm : Form
         Controls.Add(_list);
         Controls.Add(filterRow);
         Controls.Add(summary);
+        Controls.Add(paths);
         Controls.Add(buttons);
 
         ApplyFilter();
@@ -85,7 +97,7 @@ internal sealed class PreviewForm : Form
     {
         var p = _plan;
         var sb = new StringBuilder();
-        sb.AppendLine($"Source: {pair.SourcePath}      Backup: {pair.DestinationPath}      Scanned: {p.CreatedAt:yyyy-MM-dd HH:mm:ss} ({p.FilesScanned:N0} source files)");
+        sb.AppendLine($"Scanned: {p.CreatedAt:yyyy-MM-dd HH:mm:ss} ({p.FilesScanned:N0} source files)");
         sb.AppendLine("Nothing has been changed yet. Approving will:");
         sb.AppendLine($"   • Copy {p.CopyCount:N0} new file(s) to the backup ({FormatBytes(p.CopyBytes)})");
         sb.AppendLine($"   • Update {p.UpdateCount:N0} file(s) that differ ({FormatBytes(p.UpdateBytes)}); the backup's old versions go to trash");

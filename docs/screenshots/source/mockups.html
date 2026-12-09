@@ -5,7 +5,7 @@
 <style>
   :root {
     --title: #202020; --control: #202020; --window: #2b2b2b; --border: #3c3c3c; --header: #2f2f2f;
-    --text: #e8e8e8; --gray: #9a9a9a; --good: rgb(120,205,130); --busy: rgb(110,175,245); --warn: rgb(245,165,80);
+    --text: #e8e8e8; --gray: #9a9a9a; --good: rgb(120,205,130); --busy: rgb(110,175,245); --warn: rgb(245,165,80); --src: rgb(105,180,255); --dst: rgb(255,115,125);
     --sel: #1f4e79; --accent: #3b8ee8;
   }
   html, body { margin: 0; background: transparent; }
@@ -29,6 +29,7 @@
   .lv td { padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 17px; }
   .lv tr.sel td { background: var(--sel); }
   .good { color: var(--good); } .busy { color: var(--busy); } .warn { color: var(--warn); } .gray { color: var(--gray); }
+  td.src, .src { color: var(--src); } td.dst, .dst { color: var(--dst); }
   .r { text-align: right !important; }
   .label-bold { font-weight: 600; padding: 6px 4px 4px; }
   .log { font-variant-ligatures: none; background: var(--window); font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px; line-height: 16px; padding: 3px 4px; white-space: pre; overflow: hidden; border: 1px solid #3a3a3a; }
@@ -59,12 +60,13 @@
 <div class="shot" id="main">
 <div class="win" style="width:1100px;height:650px">
   <div class="titlebar">
-    <svg width="16" height="16" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="rgb(46,160,67)"/><path d="M8 12h13" stroke="#fff" stroke-width="3"/><path d="M19 7.5l5 4.5-5 4.5z" fill="#fff"/><path d="M24 20H11" stroke="#fff" stroke-width="3"/><path d="M13 15.5l-5 4.5 5 4.5z" fill="#fff"/></svg>
-    <div class="t">Mirrorline 2.0.0 - drive mirror</div>
+    <img src="../../../src/Mirrorline.App/Resources/logo-32.png" width="16" height="16" alt="">
+    <div class="t">Mirrorline 2.1.0 - drive mirror</div>
     <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#ddd"/></svg></div>
     <div class="ctl"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1" fill="none" stroke="#ddd"/></svg></div>
     <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#ddd"/></svg></div>
   </div>
+  <div style="height:4px;background:linear-gradient(90deg,rgb(35,140,235),rgb(225,45,65))"></div>
   <div class="toolbar">
     <span class="tb">Add pair...</span><span class="tb">Edit...</span><span class="tb">Remove</span>
     <span class="sep"></span>
@@ -78,10 +80,10 @@
       <table style="width:1090px">
         <colgroup><col style="width:130px"><col style="width:180px"><col style="width:140px"><col style="width:100px"><col style="width:415px"><col style="width:125px"></colgroup>
         <tr><th>Name</th><th>Source</th><th>Backup</th><th>State</th><th>Status</th><th>Last full scan</th></tr>
-        <tr class="good"><td>Data drive</td><td>D:\</td><td>E:\</td><td>In sync</td><td>Watching - in sync (next full scan 03:00)</td><td>2026-12-08 03:00</td></tr>
-        <tr class="busy sel"><td>Media</td><td>M:\</td><td>G:\Media Backup</td><td>Syncing</td><td>Copying 1,235 / 10,000 files · 45 GB / 380 GB (12%) · 120 MB/s · ~47 min left · Holiday 2025.mkv 34%</td><td>2026-12-07 03:00</td></tr>
-        <tr class="good"><td>Documents</td><td>C:\Users\you\Documents</td><td>F:\Docs</td><td>In sync</td><td>Watching - in sync (last change 14:32:07)</td><td>2026-12-08 03:00</td></tr>
-        <tr class="warn"><td>Projects</td><td>C:\Projects</td><td>F:\Projects</td><td>Review needed</td><td>Review needed: 8,412 to copy, 26 to update, 3 to remove. Click 'Review changes'.</td><td></td></tr>
+        <tr class="good"><td>Data drive</td><td class="src">D:\</td><td class="dst">E:\</td><td>In sync</td><td>Watching - in sync (next full scan 03:00)</td><td>2026-12-08 03:00</td></tr>
+        <tr class="busy sel"><td>Media</td><td class="src">M:\</td><td class="dst">G:\Media Backup</td><td>Syncing</td><td>Copying 1,235 / 10,000 files · 45 GB / 380 GB (12%) · 120 MB/s · ~47 min left · Holiday 2025.mkv 34%</td><td>2026-12-07 03:00</td></tr>
+        <tr class="good"><td>Documents</td><td class="src">C:\Users\you\Documents</td><td class="dst">F:\Docs</td><td>In sync</td><td>Watching - in sync (last change 14:32:07)</td><td>2026-12-08 03:00</td></tr>
+        <tr class="warn"><td>Projects</td><td class="src">C:\Projects</td><td class="dst">F:\Projects</td><td>Review needed</td><td>Review needed: 8,412 to copy, 26 to update, 3 to remove. Click 'Review changes'.</td><td></td></tr>
       </table>
     </div>
     <div class="splitter"></div>
@@ -119,7 +121,8 @@
     <div class="ctl"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="#ddd"/></svg></div>
   </div>
   <div style="flex:1;display:flex;flex-direction:column;padding:10px;min-height:0">
-    <div style="line-height:17px;white-space:pre;margin-bottom:12px">Source: C:\Projects      Backup: F:\Projects      Scanned: 2026-12-08 14:33:52 (8,451 source files)
+    <div style="margin-bottom:4px"><b class="src">Source:</b> <span class="src" style="margin-right:24px">C:\Projects</span><b class="dst">Backup:</b> <span class="dst">F:\Projects</span></div>
+    <div style="line-height:17px;white-space:pre;margin-bottom:12px">Scanned: 2026-12-08 14:33:52 (8,451 source files)
 Nothing has been changed yet. Approving will:
    • Copy 8,412 new file(s) to the backup (14.2 GB)
    • Update 26 file(s) that differ (318.4 MB); the backup's old versions go to trash
@@ -166,8 +169,8 @@ Nothing has been changed yet. Approving will:
   <div style="flex:1;display:flex;flex-direction:column;min-height:0">
     <div class="form" style="flex:1;grid-template-rows:repeat(8,auto) 1fr auto auto">
       <span>Name:</span><span class="input">Projects</span><span></span>
-      <span>Source (primary):</span><span class="input">C:\Projects</span><span class="btn">Browse...</span>
-      <span>Backup (destination):</span><span class="input">F:\Projects</span><span class="btn">Browse...</span>
+      <b class="src">Source (primary):</b><span class="input">C:\Projects</span><span class="btn">Browse...</span>
+      <b class="dst">Backup (destination):</b><span class="input">F:\Projects</span><span class="btn">Browse...</span>
       <span>Keep deleted files:</span><span class="rowflex"><span class="input num">30</span><span class="hint">days in the backup's .filesync-trash folder (0 = delete permanently)</span></span><span></span>
       <span>Full re-scan every:</span><span class="rowflex"><span class="input num" style="color:#777">1440</span><span class="hint">minutes (1440 = daily). Catches anything the live watcher missed.</span></span><span></span>
       <span></span><span class="rowflex"><span class="check"><span class="box"><svg width="9" height="9" viewBox="0 0 10 10"><path d="M1.5 5.2l2.4 2.4L8.6 2.6" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span>Instead, run it once a day at</span><span class="input num" style="margin-left:8px">03:00</span><span class="hint">e.g. when the PC is on but idle</span></span><span></span>
@@ -194,7 +197,7 @@ node_modules
   <div style="position:absolute;left:0;right:0;bottom:0;height:48px;background:#1c1c1c;border:1px solid #3a3a3a;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;gap:16px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
     <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 4l5 4-5 4" stroke="#ccc" stroke-width="1.4" fill="none" transform="rotate(-90 8 8)"/></svg>
     <div style="position:relative;width:30px;height:30px;border-radius:4px;background:#333;display:flex;align-items:center;justify-content:center">
-      <svg width="18" height="18" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="rgb(32,120,200)"/><path d="M8 12h13" stroke="#fff" stroke-width="3"/><path d="M19 7.5l5 4.5-5 4.5z" fill="#fff"/><path d="M24 20H11" stroke="#fff" stroke-width="3"/><path d="M13 15.5l-5 4.5 5 4.5z" fill="#fff"/></svg>
+      <div style="position:relative;width:20px;height:20px"><img src="../../../src/Mirrorline.App/Resources/logo-40.png" width="20" height="20" alt=""><span style="position:absolute;right:0;bottom:0;width:10px;height:10px;box-sizing:border-box;border-radius:50%;background:rgb(32,120,200);border:1.3px solid #fff"></span></div>
     </div>
     <svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#ddd"/><path d="M11 5.5a3.5 3.5 0 010 5" stroke="#ddd" fill="none" stroke-width="1.2"/></svg>
     <div style="text-align:right;line-height:16px;font-size:11.5px">14:34<br>08/12/2026</div>

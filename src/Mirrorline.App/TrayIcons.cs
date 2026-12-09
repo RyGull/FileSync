@@ -3,14 +3,14 @@ using Mirrorline.Core;
 
 namespace Mirrorline.App;
 
-/// <summary>Tray icons drawn at runtime, coloured by overall status.</summary>
+/// <summary>Tray icons: the logo with a status dot in the bottom-right corner.</summary>
 internal static class TrayIcons
 {
     public static readonly Icon InSync = Create(Color.FromArgb(46, 160, 67));
     public static readonly Icon Syncing = Create(Color.FromArgb(32, 120, 200));
-    public static readonly Icon SyncingPulse = Create(Color.FromArgb(90, 170, 240));
-    public static readonly Icon Attention = Create(Color.FromArgb(215, 120, 20));
-    public static readonly Icon Paused = Create(Color.FromArgb(128, 128, 128));
+    public static readonly Icon SyncingPulse = Create(Color.FromArgb(120, 190, 250));
+    public static readonly Icon Attention = Create(Color.FromArgb(230, 130, 20));
+    public static readonly Icon Paused = Create(Color.FromArgb(140, 140, 140));
 
     /// <param name="busy">Something is syncing now or did so in the last few seconds.</param>
     /// <param name="pulse">Alternate frame, toggled while work is running so the icon visibly blinks.</param>
@@ -23,20 +23,22 @@ internal static class TrayIcons
         return InSync;
     }
 
-    private static Icon Create(Color color)
+    private static Icon Create(Color status)
     {
-        using var bmp = new Bitmap(32, 32);
+        // The notification area uses the small icon size, which already includes the display scaling.
+        var size = Math.Max(16, SystemInformation.SmallIconSize.Width);
+        using var bmp = Brand.Logo(size);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            using var fill = new SolidBrush(color);
-            g.FillEllipse(fill, 1, 1, 30, 30);
-            using var pen = new Pen(Color.White, 3f) { CustomEndCap = new AdjustableArrowCap(2.5f, 2.5f) };
-            g.DrawLine(pen, 8, 12, 23, 12);
-            g.DrawLine(pen, 24, 20, 9, 20);
+            var dot = (int)Math.Round(size * 0.5);
+            var rect = new RectangleF(size - dot, size - dot, dot - 0.5f, dot - 0.5f);
+            using var fill = new SolidBrush(status);
+            using var ring = new Pen(Color.White, Math.Max(1f, size / 16f));
+            g.FillEllipse(fill, rect);
+            g.DrawEllipse(ring, rect);
         }
-        // Four icons for the life of the process, so the GDI handles are intentionally never freed.
+        // Five icons for the life of the process, so the GDI handles are intentionally never freed.
         return Icon.FromHandle(bmp.GetHicon());
     }
 }

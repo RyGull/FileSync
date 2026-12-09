@@ -43,11 +43,17 @@ internal sealed class PairEditForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        void Row(string label, Control control, Control? extra = null, bool fill = false)
+        void Row(string label, Control control, Control? extra = null, bool fill = false, Color? accent = null)
         {
             var row = grid.RowCount++;
             grid.RowStyles.Add(fill ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
-            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = fill ? AnchorStyles.Left | AnchorStyles.Top : AnchorStyles.Left, Margin = new Padding(3, 7, 8, 3) }, 0, row);
+            var caption = new Label { Text = label, AutoSize = true, Anchor = fill ? AnchorStyles.Left | AnchorStyles.Top : AnchorStyles.Left, Margin = new Padding(3, 7, 8, 3) };
+            if (accent is { } color)
+            {
+                caption.ForeColor = color;
+                caption.Font = new Font(Font, FontStyle.Bold);
+            }
+            grid.Controls.Add(caption, 0, row);
             grid.Controls.Add(control, 1, row);
             if (extra != null) grid.Controls.Add(extra, 2, row);
         }
@@ -61,8 +67,8 @@ internal sealed class PairEditForm : Form
         }
 
         Row("Name:", _name);
-        Row("Source (primary):", _source, BrowseButton(_source, "Choose the drive or folder to back up"));
-        Row("Backup (destination):", _destination, BrowseButton(_destination, "Choose where the copy is kept"));
+        Row("Source (primary):", _source, BrowseButton(_source, "Choose the drive or folder to back up"), accent: Theme.Source);
+        Row("Backup (destination):", _destination, BrowseButton(_destination, "Choose where the copy is kept"), accent: Theme.Backup);
         Row("Keep deleted files:", WithHint(_retention, "days in the backup's .filesync-trash folder (0 = delete permanently)"));
         Row("Full re-scan every:", WithHint(_scanInterval, "minutes (1440 = daily). Catches anything the live watcher missed."));
         var dailyRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };

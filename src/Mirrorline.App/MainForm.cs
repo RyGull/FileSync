@@ -36,7 +36,7 @@ internal sealed class MainForm : Form
         _saveAndApply = saveAndApply;
 
         Text = $"Mirrorline {AppInfo.Version} - drive mirror";
-        Icon = TrayIcons.InSync;
+        Icon = Brand.AppIcon;
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1100, 650);
         MinimumSize = new Size(700, 400);
@@ -143,11 +143,12 @@ internal sealed class MainForm : Form
         var statusStrip = new StatusStrip { SizingGrip = false };
         statusStrip.Items.AddRange([_activityLabel, _activityBar]);
 
-        // Docking runs from the last-added control outwards: toolbar on top, status strip at the very bottom.
+        // Docking runs from the last-added control outwards: brand strip on top, then the toolbar, status strip at the very bottom.
         Controls.Add(split);
         Controls.Add(footer);
         Controls.Add(statusStrip);
         Controls.Add(toolbar);
+        Controls.Add(new BrandStrip());
 
         log.EntryWritten += entry => _pendingLog.Enqueue(entry);
         _logTimer = new System.Windows.Forms.Timer { Interval = 300 };
@@ -189,12 +190,14 @@ internal sealed class MainForm : Form
                 }
                 else
                 {
-                    item = new ListViewItem(values) { UseItemStyleForSubItems = true };
+                    item = new ListViewItem(values) { UseItemStyleForSubItems = false };
                     _list.Items.Add(item);
                 }
                 item.Tag = syncer.Pair.Id;
                 item.ToolTipText = progress.CurrentFile != null ? $"{status}\n{Path.Combine(syncer.Pair.SourcePath, progress.CurrentFile)}" : status;
-                item.ForeColor = StateColor(syncer.State);
+                var stateColor = StateColor(syncer.State);
+                for (var c = 0; c < item.SubItems.Count; c++)
+                    item.SubItems[c].ForeColor = c switch { 1 => Theme.Source, 2 => Theme.Backup, _ => stateColor };
                 item.Selected = syncer.Pair.Id == selectedId;
             }
             if (selectedId == null && _list.Items.Count > 0) _list.Items[0].Selected = true;
@@ -238,6 +241,24 @@ internal sealed class MainForm : Form
         else
         {
             _activityBar.Style = ProgressBarStyle.Marquee;
+        }
+    }
+
+    /// <summary>Thin blue-to-red band across the top of the window, matching the logo.</summary>
+    private sealed class BrandStrip : Control
+    {
+        public BrandStrip()
+        {
+            Dock = DockStyle.Top;
+            Height = 4;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
+            using var brush = new System.Drawing.Drawing2D.LinearGradientBrush(ClientRectangle, Theme.BrandBlue, Theme.BrandRed, 0f);
+            e.Graphics.FillRectangle(brush, ClientRectangle);
         }
     }
 
@@ -377,10 +398,8 @@ internal sealed class MainForm : Form
         var location = Installer.IsRunningInstalledCopy
             ? $"Installed in {Installer.InstallDirectory}"
             : $"Running without installing from {Path.GetDirectoryName(Environment.ProcessPath)}";
-        MessageBox.Show(this,
-            $"Mirrorline {AppInfo.Version}\nReal-time one-way drive mirror\n\n{location}\n\n" +
-            $"Settings: {SettingsStore.DefaultPath}\nLogs: {Installer.LogDirectory}",
-            "About Mirrorline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        using var about = new AboutForm(location);
+        about.ShowDialog(this);
     }
 
     private void StartUninstall()

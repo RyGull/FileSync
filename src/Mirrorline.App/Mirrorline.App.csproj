@@ -12,6 +12,10 @@
     <Description>Real-time one-way folder mirror for local drives</Description>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Mirrorline.ico" LogicalName="Mirrorline.app.ico" />
+    <EmbeddedResource Include="Resources\logo-*.png" LogicalName="Mirrorline.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Mirrorline.Core\Mirrorline.Core.csproj" />
   </ItemGroup>
 </Project>

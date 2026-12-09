@@ -6,6 +6,18 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with the exe attached as `FileSync-X.Y.Z.exe`
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). From 2.0.0 the file is `Mirrorline-X.Y.Z.exe`. The exe's file properties carry the same version.
 
+## [2.1.0] - 2026-12-09
+
+### Added
+- New Mirrorline logo: used for the exe, the window and taskbar icons, and the README.
+- Help > About now opens a window with the logo, version and file locations, replacing the plain message box.
+
+### Changed
+- Red and blue theme from the logo: source paths are shown in blue and backup paths in red, in the pair list,
+  the pair editor and the first-sync review. A thin blue-to-red band runs across the top of the main window.
+  Status colours (green in sync, blue syncing, orange needs attention, grey paused) are unchanged.
+- The tray icon is now the logo with a coloured status dot in the corner, in place of the plain coloured circle.
+
 ## [2.0.0] - 2026-12-09
 
 ### Changed

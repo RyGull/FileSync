@@ -24,7 +24,8 @@ Real-time one-way drive/folder mirror for Windows. WinForms tray app on .NET 10 
   - `SyncManager`, `SettingsStore`, `SyncPairValidator`, `PathFilter`
 - `src/Mirrorline.App`: WinForms tray app (net10.0-windows): `TrayContext`, `MainForm`, `PairEditForm`, `PreviewForm`,
   `Installer` (per-user self-install/upgrade/uninstall, HKCU only), `Theme` (dark mode via `Application.SetColorMode`, applied at startup).
-  Use `Theme.Good/Busy/Warning` for status colours, not hard-coded colours.
+  Use `Theme.Good/Busy/Warning` for status colours, not hard-coded colours. `Theme.Source` (blue) and `Theme.Backup` (red) are the
+  brand colours for source and backup paths; never use them for status. `Brand` loads the embedded logo (`Resources/logo-*.png`, `Mirrorline.ico`).
 - Command-line flags: `--minimized` (sign-in start), `--uninstall`, `--restart` (wait for the previous instance), `--portable` (skip install offer).
 - `tests/Mirrorline.Core.Tests`: xUnit tests, including live FileSystemWatcher tests
 

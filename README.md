@@ -1,14 +1,18 @@
+<img src="assets/logo.png" alt="Mirrorline logo" width="96" align="left">
+
 # Mirrorline
 
 <sub>Formerly **FileSync** (up to 1.10.0). Upgrading replaces the old install and keeps your pairs; see [Install](#install).</sub>
 
 Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). Mirrorline keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
+<br clear="left">
+
 ## Screenshots
 
 <sub>Mockups drawn from the app's real layout and wording, with sample data. Shown in the dark theme; Mirrorline follows the Windows light/dark setting.</sub>
 
-**Main window:** every pair at a glance, live copy progress and an activity log.
+**Main window:** every pair at a glance (source paths in blue, backup paths in red, as in the logo), live copy progress and an activity log.
 
 <img src="docs/screenshots/main.png" alt="Mirrorline main window with four sync pairs: two in sync, one copying with progress, one waiting for review" width="860">
 
