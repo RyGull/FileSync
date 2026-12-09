@@ -64,15 +64,22 @@ public static class PhysicalPath
         return full;
     }
 
-    /// <summary>Walks up from the deepest existing folder of <paramref name="path"/>, looking for the same folder on disk as <paramref name="parent"/>.</summary>
+    /// <summary>
+    /// Walks up from the deepest existing folder of <paramref name="path"/>, looking for the same folder on disk as
+    /// <paramref name="parent"/>. Also walks the folder's real path, because the parents of a subst drive's root (or of a
+    /// mapped folder) can't be reached from its own name.
+    /// </summary>
     private static bool SameFolderOnTheWayUp(string path, string parent)
     {
         if (FolderId(parent) is not { } parentId) return false;
-        for (var current = path; current != null; current = Path.GetDirectoryName(current))
-        {
-            if (!Directory.Exists(current)) continue;
-            if (FolderId(current) == parentId) return true;
-        }
+
+        string? existing = path;
+        while (existing != null && !Directory.Exists(existing)) existing = Path.GetDirectoryName(existing);
+        if (existing == null) return false;
+
+        foreach (var start in new[] { existing, FinalPath(existing) })
+            for (var current = start; current != null; current = Path.GetDirectoryName(current))
+                if (FolderId(current) == parentId) return true;
         return false;
     }
 
@@ -91,6 +98,20 @@ public static class PhysicalPath
         if (handle.IsInvalid) return null;
         if (!GetFileInformationByHandle(handle, out var info)) return null;
         return new FolderIdentity(info.VolumeSerialNumber, ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow);
+    }
+
+    /// <summary>The folder's real path with subst drives and links resolved (e.g. X:\ -> C:\Data), or null.</summary>
+    private static string? FinalPath(string path)
+    {
+        using var handle = CreateFile(path, FileReadAttributes, FileShareAll, IntPtr.Zero, OpenExisting, FileFlagBackupSemantics, IntPtr.Zero);
+        if (handle.IsInvalid) return null;
+        var buffer = new char[32768];
+        var length = GetFinalPathNameByHandle(handle, buffer, (uint)buffer.Length, 0); // VOLUME_NAME_DOS
+        if (length == 0 || length >= buffer.Length) return null;
+        var final = new string(buffer, 0, (int)length);
+        if (final.StartsWith(@"\\?\UNC\", StringComparison.Ordinal)) return @"\\" + final[8..];
+        if (final.StartsWith(@"\\?\", StringComparison.Ordinal) && final.Length >= 6 && final[5] == ':') return final[4..];
+        return final;
     }
 
     private const uint FileReadAttributes = 0x80;
@@ -114,6 +135,9 @@ public static class PhysicalPath
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes,
         uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
