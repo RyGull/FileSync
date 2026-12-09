@@ -2,8 +2,6 @@
 
 # Mirrorline
 
-<sub>Formerly **FileSync** (up to 1.10.0). Upgrading replaces the old install and keeps your pairs; see [Install](#install).</sub>
-
 Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). Mirrorline keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
 ## Screenshots
@@ -33,10 +31,6 @@ Real-time, one-way mirror of a drive or folder to another local drive, for Windo
    and adds a Start menu shortcut and an entry in **Settings > Apps > Installed apps**. You can delete the download afterwards.
    - Choose **No** to run it without installing. "Start with Windows" then points at wherever the exe is.
 3. **Upgrade:** download the newer exe and run it. It offers to upgrade the installed copy and restarts Mirrorline. Settings are kept.
-   **From FileSync** (the name before 2.0.0): run the Mirrorline exe and choose **Yes**. It stops FileSync, moves your pairs
-   and settings over, and removes FileSync's program folder, shortcut, Installed apps entry and sign-in entry. Your backups
-   keep syncing without a new review, because the pairs and their IDs are unchanged.
-   (Upgrading from FileSync 1.0.x / 1.1.0: exit it from the tray icon first.)
 4. **Uninstall:** **Help > Uninstall Mirrorline...** in the app, or Windows **Settings > Apps**. Your backups are not touched.
 
 Windows SmartScreen may warn that the exe is from an unknown publisher (it isn't code-signed): click **More info > Run anyway**.
@@ -125,7 +119,7 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 | Path | Contents |
 |---|---|
 | `%LOCALAPPDATA%\Programs\Mirrorline\Mirrorline.exe` | The installed app |
-| `%LOCALAPPDATA%\Mirrorline\settings.json` | Pairs and options (including theme). Per-PC on purpose: pairs name drive letters, so they must not roam with the user profile. Settings from FileSync (`%LOCALAPPDATA%\FileSync\` or, before 1.9.0, `%APPDATA%\FileSync\`) are moved here automatically. |
+| `%LOCALAPPDATA%\Mirrorline\settings.json` | Pairs and options (including theme). Per-PC on purpose: pairs name drive letters, so they must not roam with the user profile. |
 | `<backup>\.filesync-pair` | Hidden marker naming the pair this backup belongs to. Don't copy it to another drive. Like `.filesync-trash`, it keeps the old name so backups made before the rename still match. |
 | `%LOCALAPPDATA%\Mirrorline\logs\` | Daily activity logs (kept 14 days) |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Mirrorline` | Start-at-sign-in entry |

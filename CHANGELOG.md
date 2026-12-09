@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Mirrorline (called FileSync up to 1.10.0). Versions follow [Semantic Versioning](https://semver.org/):
+All notable changes to Mirrorline. Versions follow [Semantic Versioning](https://semver.org/):
 MAJOR for breaking changes (e.g. a settings format that old versions can't read), MINOR for new features, PATCH for fixes.
 
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with the exe attached as `FileSync-X.Y.Z.exe`
