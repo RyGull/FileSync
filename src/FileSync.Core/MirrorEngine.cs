@@ -137,6 +137,12 @@ public sealed class MirrorEngine
         if (!Directory.Exists(SourceRoot))
             throw new SyncUnavailableException($"Source is not available: {SourceRoot}");
 
+        // Checked before every job, ahead of creating or marking anything: a link, subst or mapped drive made after the pair
+        // was set up can put the backup inside its own source, which would copy the backup into itself over and over.
+        if (PhysicalPath.Overlap(SourceRoot, DestinationRoot))
+            throw new SyncUnavailableException(
+                $"Source {SourceRoot} and backup {DestinationRoot} are the same folder or inside each other (through a link, subst drive or network share). Edit the pair.");
+
         if (!Directory.Exists(DestinationRoot))
         {
             var root = Path.GetPathRoot(DestinationRoot);

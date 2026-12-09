@@ -6,6 +6,19 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
+## [1.10.0] - 2026-12-09
+
+### Fixed
+- (security) The overlap check compared path names only, so a backup could end up inside its own source (copying itself
+  over and over) through another name for the same folder: a junction or symlink, a `subst` drive, a mapped drive or a
+  `\\localhost\c$` share. Links are now resolved, and on Windows folders are compared by volume and file ID. Applies to
+  the pair editor (source vs backup, and backups shared between pairs) and again before every sync, so an alias created
+  later stops the pair as *Unavailable* before anything is written.
+
+### Changed
+- CI: GitHub Actions are pinned to full commit SHAs instead of version tags, which can be moved to other code. Checkouts
+  no longer keep the workflow token in the git config. Dependabot proposes action updates monthly as pull requests.
+
 ## [1.9.0] - 2026-12-09
 
 ### Changed

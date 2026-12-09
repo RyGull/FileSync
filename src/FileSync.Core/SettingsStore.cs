@@ -89,15 +89,16 @@ public static class SyncPairValidator
         if (!Path.IsPathFullyQualified(destination)) errors.Add("Destination must be a full path (e.g. E:\\Backup).");
         if (!Directory.Exists(source)) errors.Add($"Source does not exist: {source}");
 
-        if (PathUtil.PathsOverlap(source, destination))
-            errors.Add("Source and destination cannot be the same folder or inside each other.");
+        // Physical comparison: a link, subst drive, mapped drive or \\localhost share can make different names reach the same folder.
+        if (PhysicalPath.Overlap(source, destination))
+            errors.Add("Source and destination cannot be the same folder or inside each other (including through a link, subst drive or network share).");
 
         foreach (var other in otherPairs.Where(o => o.Id != pair.Id))
         {
             if (string.IsNullOrWhiteSpace(other.DestinationPath)) continue;
-            if (PathUtil.PathsOverlap(destination, other.DestinationPath))
+            if (PhysicalPath.Overlap(destination, other.DestinationPath))
                 errors.Add($"Destination overlaps the destination of '{other}'. Two pairs writing to the same place would remove each other's files.");
-            if (PathUtil.PathsOverlap(destination, other.SourcePath))
+            if (PhysicalPath.Overlap(destination, other.SourcePath))
                 errors.Add($"Destination overlaps the source of '{other}'.");
         }
 

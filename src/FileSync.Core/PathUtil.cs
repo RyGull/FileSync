@@ -25,8 +25,6 @@ public static class PathUtil
         return p.StartsWith(r, Comparison);
     }
 
-    public static bool PathsOverlap(string a, string b) => IsSameOrInside(a, b) || IsSameOrInside(b, a);
-
     public static bool IsAncestorOf(string ancestorRel, string rel) =>
         ancestorRel.Length == 0 ||
         (rel.Length > ancestorRel.Length &&

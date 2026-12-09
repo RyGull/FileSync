@@ -109,7 +109,7 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
   A folder holding another pair's marker (e.g. from another PC) is also refused, since two pairs mirroring into one folder would remove each other's files.
 - **Links on the backup are never followed:** a junction or symbolic link inside the backup (for example one placed on a shared or
   prepared drive) is replaced by a real folder, and only the link itself goes to trash. Nothing outside the backup folder is written, moved or deleted.
-- **Overlapping paths:** source inside backup (or vice versa), or two pairs sharing a backup location, are rejected.
+- **Overlapping paths:** source inside backup (or vice versa), or two pairs sharing a backup location, are rejected. This also catches paths that reach the same folder under another name (a junction or symlink, a `subst` drive, a mapped drive or `\\localhost\c$`), and it is checked again before every sync in case such an alias was created later.
 
 **This is not a full backup strategy.** If a file gets corrupted silently and you don't notice within the retention period, the backup holds the corrupted version too. Keep important data in at least one more place: offline, or with versioned history.
 
