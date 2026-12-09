@@ -1,7 +1,5 @@
 <p align="center"><img src="assets/banner.png" alt="Mirrorline: file, drive and directory sync" width="720"></p>
 
-# Mirrorline
-
 Real-time, one-way mirror of a drive or folder to another local drive, for Windows. Pick a **source** (e.g. `D:\`) and a **backup** (e.g. `E:\`). Mirrorline keeps the backup an exact copy: new files, edits, deletes, renames and moves are all replayed within a couple of seconds. It runs in the system tray and starts when you sign in.
 
 ## Screenshots
