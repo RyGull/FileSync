@@ -5,6 +5,9 @@ namespace FileSync.Core.Tests;
 public sealed class TempTree : IDisposable
 {
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "filesync-tests", Guid.NewGuid().ToString("N"));
+
+    /// <summary>One pair ID per tree, so engines created again for the same pair recognise the backup's marker.</summary>
+    public Guid PairId { get; } = Guid.NewGuid();
     public string Source => Path.Combine(Root, "src");
     public string Destination => Path.Combine(Root, "dst");
 
@@ -44,7 +47,7 @@ public class MirrorEngineTests : IDisposable
 
     private MirrorEngine Engine(Action<SyncPair>? configure = null)
     {
-        var pair = new SyncPair { Name = "test", SourcePath = _t.Source, DestinationPath = _t.Destination };
+        var pair = new SyncPair { Id = _t.PairId, Name = "test", SourcePath = _t.Source, DestinationPath = _t.Destination };
         configure?.Invoke(pair);
         return new MirrorEngine(pair, NullLog.Instance, () => _now);
     }

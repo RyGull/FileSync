@@ -12,7 +12,7 @@ public class PairSyncerTests : IDisposable
 
     private PairSyncer Start(Action<SyncPair>? configure = null)
     {
-        var pair = new SyncPair { Name = "live", SourcePath = _t.Source, DestinationPath = _t.Destination };
+        var pair = new SyncPair { Id = _t.PairId, Name = "live", SourcePath = _t.Source, DestinationPath = _t.Destination };
         configure?.Invoke(pair);
         var syncer = new PairSyncer(pair, NullLog.Instance) { QuietPeriod = TimeSpan.FromMilliseconds(300) };
         syncer.Start();
@@ -128,7 +128,7 @@ public class PairSyncerPreviewTests : IDisposable
         TempTree.Write(_t.Src("a.txt"), "a");
         for (var i = 0; i < 150; i++) TempTree.Write(_t.Dst(Path.Combine("extra", $"{i}.txt")), "x");
 
-        var pair = new SyncPair { Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination, RequiresPreview = true };
+        var pair = new SyncPair { Id = _t.PairId, Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination, RequiresPreview = true };
         using var syncer = new PairSyncer(pair, NullLog.Instance) { QuietPeriod = TimeSpan.FromMilliseconds(300) };
         syncer.Start();
 

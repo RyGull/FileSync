@@ -32,6 +32,7 @@ public sealed class PairSyncer : IDisposable
     private readonly Dictionary<string, DateTime> _retryDue = new(PathUtil.Comparer);
     private bool _fullSyncRequested;
     private bool _allowMassDeleteOnce;
+    private bool _adoptBackupOnce;
     private bool _paused;
     private bool _awaitingReview;
     private bool _previewRequested;
@@ -60,6 +61,12 @@ public sealed class PairSyncer : IDisposable
     public PairState State { get; private set; } = PairState.Stopped;
     public string StatusText { get; private set; } = "";
     public DateTime? LastFullSync { get; private set; }
+
+    /// <summary>
+    /// Unavailable because the backup folder isn't this pair's (marker missing or another pair's, or the folder is gone
+    /// from a drive that is present). The user can confirm it with <see cref="ApproveBackup"/>.
+    /// </summary>
+    public bool BackupNotRecognised { get; private set; }
     public string TrashRoot => _engine.TrashRoot;
 
     /// <summary>The dry-run waiting for approval (State == ReviewPending), otherwise null.</summary>
@@ -67,6 +74,9 @@ public sealed class PairSyncer : IDisposable
 
     public event Action<PairSyncer>? StatusChanged;
     public event Action<PairSyncer, SyncSummary>? JobCompleted;
+
+    /// <summary>Raised on the worker when the backup was marked as this pair's, so the app can save <see cref="SyncPair.BackupMarked"/>.</summary>
+    public event Action<PairSyncer>? BackupMarked;
 
     public SyncProgress Progress => _engine.Progress;
 
@@ -79,6 +89,7 @@ public sealed class PairSyncer : IDisposable
         _log = log;
         _name = pair.ToString();
         _engine = new MirrorEngine(pair, log);
+        _engine.BackupMarked += () => BackupMarked?.Invoke(this);
         _awaitingReview = pair.RequiresPreview;
         if (!pair.Enabled) SetState(PairState.Disabled, "Disabled");
     }
@@ -134,10 +145,26 @@ public sealed class PairSyncer : IDisposable
             _awaitingReview = false;
             _plan = null;
             _allowMassDeleteOnce = true;
+            _adoptBackupOnce = true; // the user reviewed what is in this backup folder
             _fullSyncRequested = true;
             _initialSyncPending = true;
         }
         _log.Info(_name, "Preview approved by user - starting sync");
+        Wake();
+    }
+
+    /// <summary>
+    /// The user confirmed that the backup folder is the right one although it isn't marked as this pair's: mark it and sync.
+    /// The mass-delete safety stop still applies.
+    /// </summary>
+    public void ApproveBackup()
+    {
+        lock (_lock)
+        {
+            _adoptBackupOnce = true;
+            _fullSyncRequested = true;
+        }
+        _log.Warn(_name, $"Backup folder {_engine.DestinationRoot} confirmed by user");
         Wake();
     }
 
@@ -237,6 +264,7 @@ public sealed class PairSyncer : IDisposable
         var now = DateTime.UtcNow;
         bool fullSync;
         bool allowMassDelete;
+        var adoptBackup = false;
         List<ChangeEvent>? batch = null;
 
         if (DoPreviewWork(now, ct)) return;
@@ -253,8 +281,10 @@ public sealed class PairSyncer : IDisposable
             if (fullSync)
             {
                 // The full scan covers everything queued so far.
+                adoptBackup = _adoptBackupOnce;
                 _fullSyncRequested = false;
                 _allowMassDeleteOnce = false;
+                _adoptBackupOnce = false;
                 _pending = [];
                 _retryDue.Clear();
             }
@@ -275,7 +305,7 @@ public sealed class PairSyncer : IDisposable
             }
         }
 
-        if (fullSync) RunFullSync(allowMassDelete, ct);
+        if (fullSync) RunFullSync(allowMassDelete, adoptBackup, ct);
         else if (batch != null) RunBatch(batch, ct);
     }
 
@@ -308,11 +338,11 @@ public sealed class PairSyncer : IDisposable
         return true;
     }
 
-    private void RunFullSync(bool allowMassDelete, CancellationToken ct)
+    private void RunFullSync(bool allowMassDelete, bool adoptBackup, CancellationToken ct)
     {
         Guarded(ct, () =>
         {
-            _engine.EnsureRootsAvailable();
+            _engine.EnsureRootsAvailable(adoptBackup);
             EnsureWatcher();
             SetState(PairState.Syncing, "Full scan in progress...");
             var started = DateTime.Now;
@@ -358,9 +388,11 @@ public sealed class PairSyncer : IDisposable
         try
         {
             action();
+            BackupNotRecognised = false;
         }
         catch (SyncUnavailableException ex)
         {
+            BackupNotRecognised = ex is BackupNotRecognisedException;
             DisposeWatcher();
             _log.Warn(_name, ex.Message + " - will retry");
             SetState(PairState.Unavailable, ex.Message);
@@ -372,6 +404,7 @@ public sealed class PairSyncer : IDisposable
         }
         catch (SafetyStopException ex)
         {
+            BackupNotRecognised = false;
             _log.Warn(_name, ex.Message);
             SetState(PairState.SafetyStop, ex.Message);
         }

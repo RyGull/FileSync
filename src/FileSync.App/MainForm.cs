@@ -308,7 +308,13 @@ internal sealed class MainForm : Form
     private void ApproveSelected()
     {
         var syncer = Selected();
-        if (syncer == null || syncer.State != PairState.SafetyStop) return;
+        if (syncer == null) return;
+        if (syncer.BackupNotRecognised)
+        {
+            ApproveBackup(syncer);
+            return;
+        }
+        if (syncer.State != PairState.SafetyStop) return;
         var days = syncer.Pair.TrashRetentionDays;
         var answer = MessageBox.Show(this,
             $"{syncer.StatusText}\n\nSource: {syncer.Pair.SourcePath}\nBackup: {syncer.Pair.DestinationPath}\n\n" +
@@ -318,6 +324,18 @@ internal sealed class MainForm : Form
             "\n\nMake the backup match the source?",
             "Approve deletions", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         if (answer == DialogResult.Yes) syncer.ApproveDeletions();
+    }
+
+    private void ApproveBackup(PairSyncer syncer)
+    {
+        var answer = MessageBox.Show(this,
+            $"{syncer.StatusText}\n\nBackup: {syncer.Pair.DestinationPath}\n\n" +
+            "Only continue if this is the drive you back up to. FileSync will mark it as this pair's backup and make it match " +
+            "the source, which can copy all your files to it and move files that aren't in the source to its trash folder.\n\n" +
+            "Use this backup?",
+            "Use this backup", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes) syncer.ApproveBackup();
+        UpdateButtons();
     }
 
     private void ReviewSelected()
@@ -398,7 +416,12 @@ internal sealed class MainForm : Form
         _reviewButton.Visible = has && syncer!.State == PairState.ReviewPending && syncer.PendingPlan != null;
         _pauseButton.Enabled = running;
         _pauseButton.Text = has && syncer!.IsPaused ? "Resume" : "Pause";
-        _approveButton.Visible = has && syncer!.State == PairState.SafetyStop;
+        var backupNotRecognised = has && syncer!.State == PairState.Unavailable && syncer.BackupNotRecognised;
+        _approveButton.Visible = has && (syncer!.State == PairState.SafetyStop || backupNotRecognised);
+        _approveButton.Text = backupNotRecognised ? "Use this backup..." : "Approve deletions";
+        _approveButton.ToolTipText = backupNotRecognised
+            ? "Confirm that this drive is this pair's backup, although it isn't marked as one"
+            : "Continue a sync that was stopped because it would remove a large part of the backup";
     }
 
     private void FlushLog()

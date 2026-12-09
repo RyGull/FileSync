@@ -6,6 +6,26 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
+## [1.8.0] - 2026-12-09
+
+### Fixed (security)
+- **Links inside the backup are no longer followed.** Before this, a junction or symbolic link inside the backup folder (for
+  example on a prepared USB drive, or a shared backup folder) made FileSync copy into, and move or delete files from, wherever the link pointed.
+  Now a link in the backup is replaced by a real folder and only the link itself goes to trash. Deleting, trashing, purging,
+  renaming and copying all check that no folder on the way is a link, and a leftover temp file that is a link is removed before copying.
+  OneDrive placeholders, deduplicated files and other non-link reparse points are treated as ordinary files.
+- **A pair only syncs into its own backup folder.** Before this, if the backup folder was missing but its drive letter
+  existed (e.g. another USB drive got that letter), FileSync created the folder and copied the whole source onto that drive.
+
+### Added
+- Backup marker: the first sync writes a hidden `.filesync-pair` file with the pair's ID to the backup folder.
+  After that the pair stops with **Unavailable: backup not recognised** if the marker is missing, belongs to another pair, or the
+  folder is gone, and resumes by itself when the right drive is back. **Use this backup...** confirms a different drive.
+- Pairs set up with earlier versions are marked on their first sync after the upgrade, with no action needed.
+
+### Changed
+- The first-sync preview is now completely read-only: it no longer creates a missing backup folder.
+
 ## [1.7.0] - 2026-11-05
 
 ### Added

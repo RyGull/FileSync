@@ -10,6 +10,7 @@ public sealed class SyncManager(ILog log) : IDisposable
 
     public event Action<PairSyncer>? StatusChanged;
     public event Action<PairSyncer, SyncSummary>? JobCompleted;
+    public event Action<PairSyncer>? BackupMarked;
 
     public IReadOnlyList<PairSyncer> Syncers => _syncers;
 
@@ -23,6 +24,7 @@ public sealed class SyncManager(ILog log) : IDisposable
             syncer.Stop();
             syncer.StatusChanged -= OnStatusChanged;
             syncer.JobCompleted -= OnJobCompleted;
+            syncer.BackupMarked -= OnBackupMarked;
             syncer.Dispose();
             _syncers.Remove(syncer);
             _fingerprints.Remove(syncer.Pair.Id);
@@ -34,6 +36,7 @@ public sealed class SyncManager(ILog log) : IDisposable
             var syncer = new PairSyncer(pair.Clone(), log);
             syncer.StatusChanged += OnStatusChanged;
             syncer.JobCompleted += OnJobCompleted;
+            syncer.BackupMarked += OnBackupMarked;
             _syncers.Add(syncer);
             _fingerprints[pair.Id] = Fingerprint(pair);
             syncer.Start();
@@ -52,6 +55,7 @@ public sealed class SyncManager(ILog log) : IDisposable
         {
             syncer.StatusChanged -= OnStatusChanged;
             syncer.JobCompleted -= OnJobCompleted;
+            syncer.BackupMarked -= OnBackupMarked;
             syncer.Dispose();
         }
         _syncers.Clear();
@@ -59,12 +63,15 @@ public sealed class SyncManager(ILog log) : IDisposable
 
     private void OnStatusChanged(PairSyncer syncer) => StatusChanged?.Invoke(syncer);
     private void OnJobCompleted(PairSyncer syncer, SyncSummary summary) => JobCompleted?.Invoke(syncer, summary);
+    private void OnBackupMarked(PairSyncer syncer) => BackupMarked?.Invoke(syncer);
 
-    // RequiresPreview is excluded: approving a preview clears it in settings and must not restart the running syncer.
+    // RequiresPreview and BackupMarked are excluded: both are saved by the running syncer's own progress (preview approved,
+    // backup marked) and must not restart it.
     private static string Fingerprint(SyncPair pair)
     {
         var copy = pair.Clone();
         copy.RequiresPreview = false;
+        copy.BackupMarked = false;
         return JsonSerializer.Serialize(copy);
     }
 }

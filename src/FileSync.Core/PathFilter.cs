@@ -8,6 +8,9 @@ public sealed class PathFilter
     public const string TrashFolderName = ".filesync-trash";
     public const string TempSuffix = ".filesync-tmp";
 
+    /// <summary>Marker in the backup root naming the pair it belongs to. Ignored at the root of both sides, never copied or removed.</summary>
+    public const string MarkerFileName = ".filesync-pair";
+
     // Always ignored at any depth. Ignored on the destination too, so the backup drive's own
     // recycle bin / volume info / trash are never touched.
     private static readonly string[] BuiltInNames =
@@ -42,6 +45,7 @@ public sealed class PathFilter
     public bool IsExcluded(string relativePath)
     {
         if (relativePath.Length == 0) return false;
+        if (relativePath.Equals(MarkerFileName, StringComparison.OrdinalIgnoreCase)) return true;
 
         var segments = relativePath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
         foreach (var segment in segments)

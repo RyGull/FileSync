@@ -24,7 +24,7 @@ public class ProgressTests : IDisposable
 
     private MirrorEngine Engine(ILog log, Action<SyncPair>? configure = null)
     {
-        var pair = new SyncPair { Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination };
+        var pair = new SyncPair { Id = _t.PairId, Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination };
         configure?.Invoke(pair);
         return new MirrorEngine(pair, log);
     }

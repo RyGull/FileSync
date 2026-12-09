@@ -47,6 +47,13 @@ public sealed class SyncPair
     /// </summary>
     public bool RequiresPreview { get; set; }
 
+    /// <summary>
+    /// True once the backup folder holds this pair's marker file. From then on the pair only writes to a folder with that
+    /// marker, so a different drive given the same letter is never synced to. Reset when the backup path changes.
+    /// False for pairs saved by older versions: they are marked on their next sync.
+    /// </summary>
+    public bool BackupMarked { get; set; }
+
     /// <summary>Files larger than this are skipped on both sides (never copied, never removed). 0 = no limit.</summary>
     public long MaxFileSizeMB { get; set; }
 
@@ -64,6 +71,7 @@ public sealed class SyncPair
         Exclusions = [.. Exclusions],
         RequiresPreview = RequiresPreview,
         MaxFileSizeMB = MaxFileSizeMB,
+        BackupMarked = BackupMarked,
     };
 
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? $"{SourcePath} -> {DestinationPath}" : Name;

@@ -103,6 +103,12 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 - **Source empty but backup isn't:** safety stop.
 - **A scan would remove more than 50% of the backup** (minimum 100 files): safety stop. This catches a different drive mounted at the source's letter.
 - After a safety stop, nothing happens until you click **Approve deletions** (or fix the drive and click **Sync now**).
+- **Backup drive check:** the first sync writes a hidden `.filesync-pair` marker (the pair's ID) to the backup folder. From then on
+  the pair only syncs into a folder with that marker. If another drive gets the backup's letter, or the folder is missing, the pair shows
+  *Unavailable* and nothing is written. It carries on by itself when the right drive comes back, or you can confirm a drive with **Use this backup...**.
+  A folder holding another pair's marker (e.g. from another PC) is also refused, since two pairs mirroring into one folder would remove each other's files.
+- **Links on the backup are never followed:** a junction or symbolic link inside the backup (for example one placed on a shared or
+  prepared drive) is replaced by a real folder, and only the link itself goes to trash. Nothing outside the backup folder is written, moved or deleted.
 - **Overlapping paths:** source inside backup (or vice versa), or two pairs sharing a backup location, are rejected.
 
 **This is not a full backup strategy.** If a file gets corrupted silently and you don't notice within the retention period, the backup holds the corrupted version too. Keep important data in at least one more place: offline, or with versioned history.
@@ -113,6 +119,7 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 |---|---|
 | `%LOCALAPPDATA%\Programs\FileSync\FileSync.exe` | The installed app |
 | `%APPDATA%\FileSync\settings.json` | Pairs and options (including theme) |
+| `<backup>\.filesync-pair` | Hidden marker naming the pair this backup belongs to. Don't copy it to another drive. |
 | `%LOCALAPPDATA%\FileSync\logs\` | Daily activity logs (kept 14 days) |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FileSync` | Start-at-sign-in entry |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FileSync` | Installed apps entry |

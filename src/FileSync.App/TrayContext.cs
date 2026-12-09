@@ -31,6 +31,7 @@ internal sealed class TrayContext : ApplicationContext
         _manager = new SyncManager(_log);
         _manager.StatusChanged += _ => _statusDirty = true;
         _manager.JobCompleted += OnJobCompleted;
+        _manager.BackupMarked += OnBackupMarked;
 
         _form = new MainForm(_manager, _settings, _log, SaveAndApply);
         _form.HiddenToTray += OnFormHidden;
@@ -161,6 +162,26 @@ internal sealed class TrayContext : ApplicationContext
                     break;
             }
         }
+    }
+
+    /// <summary>Saves that a pair's backup now carries its marker, so a drive without it is never synced to.</summary>
+    private void OnBackupMarked(PairSyncer syncer)
+    {
+        var id = syncer.Pair.Id;
+        _form.BeginInvoke((MethodInvoker)(() =>
+        {
+            var pair = _settings.Pairs.FirstOrDefault(p => p.Id == id);
+            if (pair == null || pair.BackupMarked) return;
+            pair.BackupMarked = true;
+            try
+            {
+                SettingsStore.Save(SettingsStore.DefaultPath, _settings);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.Warn(pair.ToString(), $"Could not save settings: {ex.Message}");
+            }
+        }));
     }
 
     private void OnJobCompleted(PairSyncer syncer, SyncSummary summary)

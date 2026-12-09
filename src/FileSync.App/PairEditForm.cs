@@ -188,6 +188,9 @@ internal sealed class PairEditForm : Form
             || !string.Equals(PathUtil.Normalize(_pair.SourcePath), candidate.SourcePath, PathUtil.Comparison)
             || !string.Equals(PathUtil.Normalize(_pair.DestinationPath), candidate.DestinationPath, PathUtil.Comparison);
         if (pathsChanged) candidate.RequiresPreview = true;
+        // A new backup folder gets its own marker on the first sync.
+        if (_isNew || !string.Equals(PathUtil.Normalize(_pair.DestinationPath), candidate.DestinationPath, PathUtil.Comparison))
+            candidate.BackupMarked = false;
 
         _pair.Name = candidate.Name;
         _pair.SourcePath = candidate.SourcePath;
@@ -200,6 +203,7 @@ internal sealed class PairEditForm : Form
         _pair.Exclusions = candidate.Exclusions;
         _pair.Enabled = candidate.Enabled;
         _pair.RequiresPreview = candidate.RequiresPreview;
+        _pair.BackupMarked = candidate.BackupMarked;
         DialogResult = DialogResult.OK;
         Close();
     }

@@ -10,7 +10,7 @@ public class PreviewTests : IDisposable
 
     private MirrorEngine Engine(Action<SyncPair>? configure = null)
     {
-        var pair = new SyncPair { Name = "preview", SourcePath = _t.Source, DestinationPath = _t.Destination };
+        var pair = new SyncPair { Id = _t.PairId, Name = "preview", SourcePath = _t.Source, DestinationPath = _t.Destination };
         configure?.Invoke(pair);
         return new MirrorEngine(pair, NullLog.Instance);
     }
@@ -98,6 +98,6 @@ public class PreviewTests : IDisposable
         var plan = engine.Preview(default);
 
         Assert.Equal(1, plan.CopyCount);
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_t.Root, "brand-new")));
+        Assert.False(Directory.Exists(Path.Combine(_t.Root, "brand-new"))); // a preview changes nothing, not even creating the folder
     }
 }

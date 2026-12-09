@@ -13,7 +13,7 @@ public class SizeLimitTests : IDisposable
 
     /// <summary>Pairs here skip files over 1 MB.</summary>
     private MirrorEngine Engine() =>
-        new(new SyncPair { Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination, MaxFileSizeMB = 1 }, NullLog.Instance);
+        new(new SyncPair { Id = _t.PairId, Name = "p", SourcePath = _t.Source, DestinationPath = _t.Destination, MaxFileSizeMB = 1 }, NullLog.Instance);
 
     private static void WriteSize(string path, int bytes, DateTime? lastWriteUtc = null)
     {
@@ -100,7 +100,7 @@ public class SizeLimitTests : IDisposable
     public void Zero_means_no_limit()
     {
         WriteSize(_t.Src("Vault"), 2 * Mb);
-        new MirrorEngine(new SyncPair { SourcePath = _t.Source, DestinationPath = _t.Destination, MaxFileSizeMB = 0 }, NullLog.Instance)
+        new MirrorEngine(new SyncPair { Id = _t.PairId, SourcePath = _t.Source, DestinationPath = _t.Destination, MaxFileSizeMB = 0 }, NullLog.Instance)
             .FullSync(false, default);
         Assert.True(File.Exists(_t.Dst("Vault")));
     }

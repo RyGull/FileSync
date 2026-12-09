@@ -23,7 +23,7 @@ public class BackupWatchTests : IDisposable
 
     private PairSyncer StartSynced()
     {
-        var syncer = new PairSyncer(new SyncPair { Name = "b", SourcePath = _t.Source, DestinationPath = _t.Destination }, _log)
+        var syncer = new PairSyncer(new SyncPair { Id = _t.PairId, Name = "b", SourcePath = _t.Source, DestinationPath = _t.Destination }, _log)
         {
             QuietPeriod = TimeSpan.FromMilliseconds(300),
         };
@@ -123,7 +123,7 @@ public class ExcludedOnBothSidesTests : IDisposable
         TempTree.Write(_t.Src(Sep("123/source-only.txt")), "s");
         TempTree.Write(_t.Dst(Sep("123/backup-only.txt")), "b");
         TempTree.Write(_t.Src("normal.txt"), "n");
-        var pair = new SyncPair { SourcePath = _t.Source, DestinationPath = _t.Destination, Exclusions = [@"\123"] };
+        var pair = new SyncPair { Id = _t.PairId, SourcePath = _t.Source, DestinationPath = _t.Destination, Exclusions = [@"\123"] };
 
         new MirrorEngine(pair, NullLog.Instance).FullSync(false, default);
         var engine = new MirrorEngine(pair, NullLog.Instance);

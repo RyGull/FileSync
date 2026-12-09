@@ -8,7 +8,14 @@ public enum ChangeKind { Created, Changed, Deleted, Renamed }
 public readonly record struct ChangeEvent(ChangeKind Kind, string Path, string? OldPath = null);
 
 /// <summary>The source or destination is not reachable (drive unplugged, folder missing). Nothing was changed.</summary>
-public sealed class SyncUnavailableException(string message) : Exception(message);
+public class SyncUnavailableException(string message) : Exception(message);
+
+/// <summary>
+/// The backup folder isn't the one this pair was set up with: its marker file is missing or belongs to another pair, or
+/// the folder is gone from a drive that is present (often a different drive that was given the same letter). Nothing was
+/// changed; the user can confirm the folder with <see cref="MirrorEngine.EnsureRootsAvailable"/>(adoptBackup: true).
+/// </summary>
+public sealed class BackupNotRecognisedException(string message) : SyncUnavailableException(message);
 
 /// <summary>A sync was stopped because it would remove an unusually large part of the backup.</summary>
 public sealed class SafetyStopException(string message) : Exception(message);
@@ -85,6 +92,11 @@ public sealed class MirrorEngine
 
     public PathFilter Filter => _filter;
 
+    /// <summary>Raised (on the sync worker) when this pair's marker was written to, or first found in, the backup folder.</summary>
+    public event Action? BackupMarked;
+
+    private string MarkerPath => Path.Combine(DestinationRoot, PathFilter.MarkerFileName);
+
     /// <summary>
     /// Whether one path already looks the same on both sides (same file, both folders, or absent from both). Used by the
     /// backup watcher: FileSync's own copies, renames and trash moves always leave the path in sync, so only changes made
@@ -97,6 +109,7 @@ public sealed class MirrorEngine
         {
             var src = SrcPath(rel);
             var dst = DstPath(rel);
+            if (IsLink(dst)) return false; // a link in the backup is always replaced
             if (Directory.Exists(src)) return Directory.Exists(dst);
             if (Directory.Exists(dst)) return false;
 
@@ -112,7 +125,14 @@ public sealed class MirrorEngine
         }
     }
 
-    public void EnsureRootsAvailable()
+    /// <summary>
+    /// Checks both roots before any work, and that the backup folder is this pair's own: a pair that has synced before only
+    /// writes to a folder holding its marker file, so a different drive that gets the same letter is never written to.
+    /// </summary>
+    /// <param name="adoptBackup">The user confirmed this backup folder: create it if needed and (re)write the marker.</param>
+    public void EnsureRootsAvailable(bool adoptBackup = false) => EnsureRoots(preview: false, adoptBackup);
+
+    private void EnsureRoots(bool preview, bool adoptBackup)
     {
         if (!Directory.Exists(SourceRoot))
             throw new SyncUnavailableException($"Source is not available: {SourceRoot}");
@@ -122,9 +142,65 @@ public sealed class MirrorEngine
             var root = Path.GetPathRoot(DestinationRoot);
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
                 throw new SyncUnavailableException($"Destination drive is not available: {DestinationRoot}");
+            if (preview) return; // read-only: a missing backup folder previews as empty
+            if (_pair.BackupMarked && !adoptBackup)
+                throw new BackupNotRecognisedException(
+                    $"Backup folder not found: {DestinationRoot}. If another drive now has this drive letter, FileSync won't write to it. " +
+                    "If this is the right drive, click 'Use this backup'.");
             Directory.CreateDirectory(DestinationRoot);
             _log.Info(_name, $"Created destination folder {DestinationRoot}");
         }
+
+        if (preview) return;
+
+        var marker = ReadMarker();
+        if (marker == _pair.Id)
+        {
+            if (!_pair.BackupMarked) SetBackupMarked();
+            return;
+        }
+
+        if (!adoptBackup && (_pair.BackupMarked || marker != null))
+            throw new BackupNotRecognisedException(marker == null
+                ? $"Backup not recognised: {DestinationRoot} has no FileSync marker for this pair, so it may be a different drive with the same letter. " +
+                  "If this is the right backup, click 'Use this backup'."
+                : $"Backup not recognised: {DestinationRoot} is the backup of a different sync pair (possibly on another PC). " +
+                  "Two pairs mirroring into one folder would remove each other's files. If this pair should use it, click 'Use this backup'.");
+
+        WriteMarker();
+        _log.Info(_name, $"Marked {DestinationRoot} as this pair's backup ({PathFilter.MarkerFileName})");
+        SetBackupMarked();
+    }
+
+    private void SetBackupMarked()
+    {
+        _pair.BackupMarked = true;
+        BackupMarked?.Invoke();
+    }
+
+    /// <summary>The pair ID in the backup's marker file, or null if there is no readable marker.</summary>
+    private Guid? ReadMarker()
+    {
+        if (!File.Exists(MarkerPath) || IsLink(MarkerPath)) return null;
+        foreach (var line in File.ReadLines(MarkerPath))
+            if (line.StartsWith("pair=", StringComparison.Ordinal) && Guid.TryParse(line.AsSpan(5).Trim(), out var id))
+                return id;
+        return null;
+    }
+
+    private void WriteMarker()
+    {
+        if (TryGetAttributes(MarkerPath, out var attributes))
+        {
+            var isDirectory = attributes.HasFlag(FileAttributes.Directory);
+            if (isDirectory && !IsLink(MarkerPath))
+                throw new IOException($"Cannot mark the backup: {MarkerPath} is a folder. Rename or remove it.");
+            ForceDelete(MarkerPath, isDirectory); // an old marker is hidden (can't be overwritten) or could be a link
+        }
+        File.WriteAllText(MarkerPath,
+            "FileSync backup marker: identifies this folder as the backup of one sync pair. Deleting it stops syncing until confirmed again." +
+            Environment.NewLine + $"pair={_pair.Id}" + Environment.NewLine);
+        File.SetAttributes(MarkerPath, FileAttributes.Hidden);
     }
 
     /// <summary>
@@ -135,7 +211,7 @@ public sealed class MirrorEngine
     {
         try
         {
-            var plan = BuildPlan(ct);
+            var plan = BuildPlan(ct, preview: false);
 
             if (!allowMassDelete)
             {
@@ -217,6 +293,17 @@ public sealed class MirrorEngine
         // Windows reports a move between folders as Deleted + Created, not Renamed.
         DetectMoves(dirty, result);
 
+        // A folder in the backup that is a link (junction/symlink) must never be written through: sync the linked
+        // folder itself instead, which replaces the link with a real folder.
+        for (var i = 0; i < dirty.Count; i++)
+        {
+            try
+            {
+                if (LinkedBackupAncestor(dirty[i]) is { } linked) dirty[i] = linked;
+            }
+            catch (Exception ex) when (IsIoError(ex)) { } // the guards in each operation still apply
+        }
+
         Progress.BeginCopy(0, 0);
         _ct = ct;
         try
@@ -243,7 +330,7 @@ public sealed class MirrorEngine
     {
         try
         {
-            var plan = BuildPlan(ct);
+            var plan = BuildPlan(ct, preview: true);
             plan.Sort();
             return plan;
         }
@@ -253,9 +340,9 @@ public sealed class MirrorEngine
         }
     }
 
-    private SyncPlan BuildPlan(CancellationToken ct)
+    private SyncPlan BuildPlan(CancellationToken ct, bool preview)
     {
-        EnsureRootsAvailable();
+        EnsureRoots(preview, adoptBackup: false);
         Progress.BeginScan();
         var plan = new SyncPlan
         {
@@ -282,6 +369,11 @@ public sealed class MirrorEngine
     public void PurgeTrash()
     {
         if (!Directory.Exists(TrashRoot)) return;
+        if (IsLink(TrashRoot))
+        {
+            _log.Warn(_name, $"Not purging {TrashRoot}: it is a link to another location");
+            return;
+        }
 
         var cutoff = _now().Date.AddDays(-Math.Max(0, _pair.TrashRetentionDays));
         foreach (var dir in Directory.EnumerateDirectories(TrashRoot))
@@ -305,6 +397,7 @@ public sealed class MirrorEngine
 
     private void SyncPath(string rel, SyncResult result, CancellationToken ct)
     {
+        ThrowIfLinkedAncestor(rel);
         var src = SrcPath(rel);
         if (File.Exists(src))
         {
@@ -354,10 +447,14 @@ public sealed class MirrorEngine
             return;
         }
 
+        // A link here (junction/symlink, e.g. planted on the backup drive) is replaced by a real folder, never followed:
+        // following it would copy into, and remove files from, whatever it points to.
+        var backupIsLink = false;
         if (rel.Length > 0)
         {
-            if (File.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
-            if (!Directory.Exists(dst))
+            backupIsLink = IsLink(dst);
+            if (backupIsLink || File.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
+            if (backupIsLink || !Directory.Exists(dst))
             {
                 if (_plan != null) _plan.DirectoriesToCreate++;
                 else Directory.CreateDirectory(dst);
@@ -401,7 +498,7 @@ public sealed class MirrorEngine
         try
         {
             // In a preview the backup folder may not exist yet (or is still a file); treat it as empty.
-            destinationEntries = _plan != null && !Directory.Exists(dst)
+            destinationEntries = _plan != null && (backupIsLink || !Directory.Exists(dst))
                 ? []
                 : [.. new DirectoryInfo(dst).EnumerateFileSystemInfos("*", ListOptions)];
         }
@@ -432,7 +529,7 @@ public sealed class MirrorEngine
     private void SyncFile(string rel, FileInfo source, SyncResult result)
     {
         var dst = DstPath(rel);
-        if (Directory.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
+        if (IsLink(dst) || Directory.Exists(dst)) RemoveFromDestination(rel, result, overwrite: true);
 
         var existing = new FileInfo(dst);
         if (existing.Exists && IsSameFile(source, existing)) return;
@@ -448,9 +545,12 @@ public sealed class MirrorEngine
             return;
         }
 
+        ThrowIfLinkedAncestor(rel);
         var dst = DstPath(rel);
         var tmp = dst + PathFilter.TempSuffix;
         EnsureParent(rel);
+        // A leftover temp name could be a link; copying onto it would overwrite the file it points to.
+        if (IsLink(tmp) || File.Exists(tmp)) ForceDelete(tmp, isDirectory: false);
 
         var length = source.Length;
         var lastWrite = source.LastWriteTimeUtc;
@@ -498,8 +598,9 @@ public sealed class MirrorEngine
     private void RemoveFromDestination(string rel, SyncResult result, bool overwrite)
     {
         var dst = DstPath(rel);
-        var isDirectory = Directory.Exists(dst);
-        if (!isDirectory && !File.Exists(dst)) return;
+        // Attributes of the entry itself: a link is removed as a link (even one whose target is gone), never followed.
+        if (!TryGetAttributes(dst, out var attributes)) return;
+        var isDirectory = attributes.HasFlag(FileAttributes.Directory);
 
         if (_plan != null)
         {
@@ -508,6 +609,7 @@ public sealed class MirrorEngine
             return;
         }
 
+        ThrowIfLinkedAncestor(rel);
         if (_pair.TrashRetentionDays <= 0)
         {
             ForceDelete(dst, isDirectory);
@@ -515,6 +617,7 @@ public sealed class MirrorEngine
         else
         {
             var target = TrashTarget(rel);
+            ThrowIfLinkedAncestor(Path.GetRelativePath(DestinationRoot, target));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if (isDirectory) Directory.Move(dst, target);
             else File.Move(dst, target);
@@ -529,8 +632,11 @@ public sealed class MirrorEngine
 
     private void TryRenameInDestination(string oldRel, string newRel, SyncResult result)
     {
+        // Never move through a linked backup folder; the follow-up sync of these paths replaces the link.
+        if (LinkedBackupAncestor(oldRel) != null || LinkedBackupAncestor(newRel) != null) return;
         var oldDst = DstPath(oldRel);
         var newDst = DstPath(newRel);
+        if (IsLink(oldDst)) return;
         var isDirectory = Directory.Exists(oldDst);
         if (!isDirectory && !File.Exists(oldDst)) return;
 
@@ -594,6 +700,7 @@ public sealed class MirrorEngine
 
             Try(addedRel, result, () =>
             {
+                if (IsLink(DstPath(fromRel)) || LinkedBackupAncestor(fromRel) != null || LinkedBackupAncestor(addedRel) != null) return;
                 EnsureParent(addedRel);
                 MoveEntry(DstPath(fromRel), DstPath(addedRel), isDirectory);
                 result.Moved++;
@@ -611,18 +718,31 @@ public sealed class MirrorEngine
             Directory.EnumerateFileSystemEntries(root, "*", ListOptions)
                 .Any(e => !_filter.IsExcluded(Path.GetFileName(e)) && !PathFilter.IsTempFile(Path.GetFileName(e)));
 
-        return !HasEntries(SourceRoot) && HasEntries(DestinationRoot);
+        return !HasEntries(SourceRoot) && Directory.Exists(DestinationRoot) && HasEntries(DestinationRoot);
     }
 
     private static (int Files, long Bytes) MeasureEntry(string path, bool isDirectory)
     {
+        if (IsLink(path)) return (1, 0); // only the link itself is removed
         if (!isDirectory) return (1, new FileInfo(path).Length);
         var files = 0;
         long bytes = 0;
-        foreach (var file in new DirectoryInfo(path).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true }))
+        var pending = new Stack<DirectoryInfo>([new DirectoryInfo(path)]);
+        while (pending.TryPop(out var dir))
         {
-            files++;
-            bytes += file.Length;
+            IEnumerable<FileSystemInfo> entries;
+            try { entries = [.. dir.EnumerateFileSystemInfos("*", ListOptions)]; }
+            catch (Exception ex) when (IsIoError(ex)) { continue; }
+            foreach (var entry in entries)
+            {
+                if (IsLink(entry)) files++;
+                else if (entry is DirectoryInfo sub) pending.Push(sub);
+                else if (entry is FileInfo file)
+                {
+                    files++;
+                    bytes += file.Length;
+                }
+            }
         }
         return (files, bytes);
     }
@@ -696,8 +816,33 @@ public sealed class MirrorEngine
 
     private void EnsureParent(string rel)
     {
+        ThrowIfLinkedAncestor(rel);
         var parent = Path.GetDirectoryName(rel);
         if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(DstPath(parent));
+    }
+
+    /// <summary>
+    /// The topmost folder above <paramref name="rel"/> (relative to the backup root, rel itself excluded) that is a link,
+    /// or null. Anything written below such a folder would land wherever the link points.
+    /// </summary>
+    private string? LinkedBackupAncestor(string rel)
+    {
+        var parts = rel.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        var current = "";
+        for (var i = 0; i < parts.Length - 1; i++)
+        {
+            current = Join(current, parts[i]);
+            var path = DstPath(current);
+            if (IsLink(path)) return current;
+            if (!Directory.Exists(path)) return null; // nothing deeper exists yet
+        }
+        return null;
+    }
+
+    private void ThrowIfLinkedAncestor(string rel)
+    {
+        if (LinkedBackupAncestor(rel) is { } linked)
+            throw new IOException($"Not changed: '{linked}' in the backup is a link to another location. It is replaced with a real folder on the next sync.");
     }
 
     private static void MoveEntry(string from, string to, bool isDirectory)
@@ -706,20 +851,55 @@ public sealed class MirrorEngine
         else File.Move(from, to);
     }
 
+    /// <summary>Deletes a file or folder tree. Links inside it (and the path itself, if a link) are deleted as links, never followed.</summary>
     private static void ForceDelete(string path, bool isDirectory)
     {
+        if (IsLink(path))
+        {
+            if (isDirectory) Directory.Delete(path, recursive: false); // removes the junction/symlink only
+            else File.Delete(path);
+            return;
+        }
         if (!isDirectory)
         {
             File.SetAttributes(path, FileAttributes.Normal);
             File.Delete(path);
             return;
         }
-        foreach (var file in Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
-            File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(path, recursive: true);
+        foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", ListOptions))
+            ForceDelete(entry.FullName, entry is DirectoryInfo);
+        Directory.Delete(path, recursive: false);
     }
 
     private bool TooLarge(FileInfo file) => _maxFileSize > 0 && file.Length > _maxFileSize;
+
+    /// <summary>
+    /// A symbolic link or junction (including a volume mount point), judged on the entry itself without following it.
+    /// Other reparse points, such as OneDrive placeholders and deduplicated files, are ordinary files and folders.
+    /// </summary>
+    private static bool IsLink(string path)
+    {
+        if (!TryGetAttributes(path, out var attributes) || !attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+        return IsLink(attributes.HasFlag(FileAttributes.Directory) ? new DirectoryInfo(path) : new FileInfo(path));
+    }
+
+    private static bool IsLink(FileSystemInfo entry) =>
+        entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry.LinkTarget != null;
+
+    /// <summary>Attributes of the entry itself (a link is not followed). False if nothing exists at the path.</summary>
+    private static bool TryGetAttributes(string path, out FileAttributes attributes)
+    {
+        try
+        {
+            attributes = File.GetAttributes(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            attributes = 0;
+            return false;
+        }
+    }
 
     private static bool IsReparsePoint(string path)
     {
