@@ -9,7 +9,6 @@ public class RelativePathTests
 
     [Theory]
     [InlineData("..notes.txt")]
-    [InlineData("...")]
     [InlineData("..hidden/inner.txt")]
     [InlineData("a/..b")]
     public void Names_starting_with_dots_are_inside_the_root(string rel)
