@@ -6,10 +6,46 @@ public static class SettingsStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
+    /// <summary>
+    /// %LOCALAPPDATA%\FileSync: settings belong to this PC. Pairs name drive letters, which mean different drives on another
+    /// PC, so they must not follow a roaming profile.
+    /// </summary>
     public static string DefaultDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FileSync");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileSync");
 
     public static string DefaultPath => Path.Combine(DefaultDirectory, "settings.json");
+
+    /// <summary>Where versions before 1.9.0 kept settings: %APPDATA%\FileSync, which roams with the user profile.</summary>
+    public static string LegacyDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FileSync");
+
+    public static string LegacyPath => Path.Combine(LegacyDirectory, "settings.json");
+
+    /// <summary>The settings file to read: the current one, or the legacy one if it hasn't been migrated yet.</summary>
+    public static string ExistingPath(string path, string legacyPath) =>
+        !File.Exists(path) && File.Exists(legacyPath) ? legacyPath : path;
+
+    /// <summary>
+    /// Moves settings from the legacy roaming location, unless settings already exist at the new one. The legacy file is
+    /// removed so it stops roaming to other PCs. Returns true if settings were moved.
+    /// </summary>
+    public static bool MigrateLegacy(string legacyPath, string path)
+    {
+        if (File.Exists(path) || !File.Exists(legacyPath)) return false;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.Copy(legacyPath, tmp, overwrite: true);
+        File.Move(tmp, path);
+        File.Delete(legacyPath);
+
+        var legacyDirectory = Path.GetDirectoryName(legacyPath)!;
+        try
+        {
+            if (!Directory.EnumerateFileSystemEntries(legacyDirectory).Any()) Directory.Delete(legacyDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return true;
+    }
 
     public static AppSettings Load(string path)
     {

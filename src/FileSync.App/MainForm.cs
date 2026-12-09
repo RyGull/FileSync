@@ -397,7 +397,8 @@ internal sealed class MainForm : Form
             MessageBox.Show(this, $"Folder does not exist (yet):\n{path}", "FileSync", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        Process.Start(new ProcessStartInfo(explorer, $"\"{path}\"") { UseShellExecute = false });
     }
 
     // ---- helpers ---------------------------------------------------------------------------

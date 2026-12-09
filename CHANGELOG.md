@@ -6,6 +6,27 @@ MAJOR for breaking changes (e.g. a settings format that old versions can't read)
 Each version pushed to `main` is tagged `vX.Y.Z` and published as a GitHub Release with `FileSync-X.Y.Z.exe` attached
 (from 1.3.0 on; earlier releases attach `FileSync.exe`). The exe's file properties carry the same version.
 
+## [1.9.0] - 2026-12-09
+
+### Changed
+- **Settings moved to `%LOCALAPPDATA%\FileSync\settings.json`** (from `%APPDATA%`, which roams). With roaming profiles or folder
+  redirection, the pair list used to follow you to other PCs, where the same drive letters can be different drives.
+  Existing settings are moved on first start and the roaming copy is removed. If you go back to an older version, it won't find
+  them; copy the file back to `%APPDATA%\FileSync\` by hand.
+- Uninstalling with "delete settings" also removes the old `%APPDATA%\FileSync` folder.
+
+### Fixed
+- Files and folders whose names start with two dots (e.g. `..notes.txt`) were ignored by the live watchers on both drives
+  and only synced at the next full scan. They now sync straight away.
+- (security) The uninstaller's clean-up runs `cmd.exe` and `ping` from System32 by full path instead of by name (a copy of either
+  in the install folder or working directory could have run instead), skips cmd AutoRun commands, and passes the folder in
+  a way cmd can't misread, whatever characters the path contains (`%`, `&`, `!`...).
+- (security) Opening a folder from the app runs `explorer.exe` from the Windows folder by full path.
+
+### Added
+- The log records when FileSync exits, and says so when another program asked it to exit. Any program running as you can
+  signal that, so a sync that stopped unexpectedly now leaves a trace.
+
 ## [1.8.0] - 2026-12-09
 
 ### Fixed (security)

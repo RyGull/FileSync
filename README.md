@@ -118,7 +118,7 @@ A live mirror copies mistakes as faithfully as it copies good changes. These gua
 | Path | Contents |
 |---|---|
 | `%LOCALAPPDATA%\Programs\FileSync\FileSync.exe` | The installed app |
-| `%APPDATA%\FileSync\settings.json` | Pairs and options (including theme) |
+| `%LOCALAPPDATA%\FileSync\settings.json` | Pairs and options (including theme). Per-PC on purpose: pairs name drive letters, so they must not roam with the user profile. Before 1.9.0 this was `%APPDATA%\FileSync\settings.json`; it is moved automatically. |
 | `<backup>\.filesync-pair` | Hidden marker naming the pair this backup belongs to. Don't copy it to another drive. |
 | `%LOCALAPPDATA%\FileSync\logs\` | Daily activity logs (kept 14 days) |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\FileSync` | Start-at-sign-in entry |

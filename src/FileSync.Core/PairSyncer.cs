@@ -499,8 +499,7 @@ public sealed class PairSyncer : IDisposable
 
     private void OnBackupChanged(string fullPath, bool isChangedEvent)
     {
-        var rel = Path.GetRelativePath(_engine.DestinationRoot, fullPath);
-        if (rel == "." || rel.StartsWith("..", StringComparison.Ordinal)) return;
+        if (!PathUtil.TryGetRelative(_engine.DestinationRoot, fullPath, out var rel)) return;
         // A folder's timestamp changes whenever something inside it changes; the child's own event covers that.
         if (isChangedEvent && Directory.Exists(fullPath)) return;
         // FileSync's own writes leave the path matching the source, so they stop here; only outside changes get through.
@@ -541,9 +540,9 @@ public sealed class PairSyncer : IDisposable
 
     private void Enqueue(ChangeKind kind, string fullPath, string? oldFullPath)
     {
-        var rel = Path.GetRelativePath(_engine.SourceRoot, fullPath);
-        if (rel == "." || rel.StartsWith("..", StringComparison.Ordinal)) return;
-        var oldRel = oldFullPath == null ? null : Path.GetRelativePath(_engine.SourceRoot, oldFullPath);
+        if (!PathUtil.TryGetRelative(_engine.SourceRoot, fullPath, out var rel)) return;
+        string? oldRel = null;
+        if (oldFullPath != null && !PathUtil.TryGetRelative(_engine.SourceRoot, oldFullPath, out oldRel)) oldRel = null;
 
         if (kind != ChangeKind.Renamed && _engine.Filter.IsExcluded(rel)) return;
         AddPending(new ChangeEvent(kind, rel, oldRel));

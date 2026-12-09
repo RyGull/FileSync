@@ -65,7 +65,12 @@ internal sealed class TrayContext : ApplicationContext
             (_, _) => _form.BeginInvoke((MethodInvoker)ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
         // An installer upgrade or uninstall signals this to shut the running copy down cleanly.
         _exitWait = ThreadPool.RegisterWaitForSingleObject(exitSignal,
-            (_, _) => _form.BeginInvoke((MethodInvoker)ExitApp), null, Timeout.Infinite, executeOnlyOnce: true);
+            (_, _) => _form.BeginInvoke((MethodInvoker)(() =>
+            {
+                // Any program running as this user in this session can signal it, so leave a trace of why syncing stopped.
+                _log.Warn("", "Exit requested by another program (normally a FileSync upgrade or uninstall)");
+                ExitApp();
+            })), null, Timeout.Infinite, executeOnlyOnce: true);
 
         TryApplyStartup();
         _manager.Apply(_settings);
@@ -76,6 +81,18 @@ internal sealed class TrayContext : ApplicationContext
     private AppSettings LoadSettings()
     {
         var path = SettingsStore.DefaultPath;
+        try
+        {
+            if (SettingsStore.MigrateLegacy(SettingsStore.LegacyPath, path))
+                _log.Info("", $"Moved settings from {SettingsStore.LegacyPath} to {path} (settings no longer roam between PCs)");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Read the old file this time; the next save writes the new location.
+            _log.Warn("", $"Could not move settings from {SettingsStore.LegacyPath}: {ex.Message}");
+            path = SettingsStore.ExistingPath(path, SettingsStore.LegacyPath);
+        }
+
         try
         {
             return SettingsStore.Load(path);
@@ -229,6 +246,7 @@ internal sealed class TrayContext : ApplicationContext
     private void ExitApp()
     {
         if (!_tray.Visible) return; // already exiting
+        _log.Info("", "FileSync exiting");
         _refreshTimer.Stop();
         _showWindowWait.Unregister(null);
         _exitWait.Unregister(null);

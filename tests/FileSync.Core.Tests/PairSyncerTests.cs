@@ -57,6 +57,22 @@ public class PairSyncerTests : IDisposable
     }
 
     [Fact]
+    public void Names_starting_with_two_dots_are_synced_live()
+    {
+        using var syncer = Start();
+        WaitFor(() => syncer.LastFullSync != null && syncer.State == PairState.Idle, "initial scan");
+
+        // Full scans run daily, so only the watcher can have copied these.
+        TempTree.Write(_t.Src("..notes.txt"), "n");
+        TempTree.Write(_t.Src(Sep("..folder/inner.txt")), "i");
+        WaitFor(() => File.Exists(_t.Dst("..notes.txt")) && File.Exists(_t.Dst(Sep("..folder/inner.txt"))), "copy of .. names");
+
+        // And the backup watcher repairs them.
+        File.Delete(_t.Dst("..notes.txt"));
+        WaitFor(() => File.Exists(_t.Dst("..notes.txt")), "restore on the backup");
+    }
+
+    [Fact]
     public void Move_between_folders_is_replayed_as_a_move()
     {
         TempTree.Write(_t.Src(Sep("inbox/report.pdf")), new string('x', 10_000));

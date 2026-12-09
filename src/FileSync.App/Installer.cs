@@ -111,7 +111,7 @@ internal static class Installer
         if (answer != DialogResult.Yes) return;
 
         var deleteData = MessageBox.Show(
-            $"Also delete FileSync's settings (your list of sync pairs) and logs?\n\n{SettingsStore.DefaultDirectory}\n{LogDirectory}\n\n" +
+            $"Also delete FileSync's settings (your list of sync pairs) and logs?\n\n{SettingsStore.DefaultDirectory}\n\n" +
             "Choose No if you might reinstall later.",
             "Uninstall FileSync", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
@@ -130,19 +130,15 @@ internal static class Installer
         TryDelete(() => File.Delete(ShortcutPath));
         if (deleteData)
         {
-            TryDelete(() => Directory.Delete(SettingsStore.DefaultDirectory, recursive: true));
             TryDelete(() => Directory.Delete(LogDirectory, recursive: true));
+            TryDelete(() => Directory.Delete(SettingsStore.DefaultDirectory, recursive: true));
+            TryDelete(() => Directory.Delete(SettingsStore.LegacyDirectory, recursive: true));
         }
 
         if (IsRunningInstalledCopy)
         {
             // A running exe can't delete itself: a hidden cmd removes the folder once this process has exited.
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{InstallDirectory}\"")
-            {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                WindowStyle = ProcessWindowStyle.Hidden,
-            });
+            Process.Start(FolderCleanup.DeleteAfterDelay(InstallDirectory, delaySeconds: 2));
         }
         else
         {

@@ -33,6 +33,18 @@ public static class PathUtil
          rel.StartsWith(ancestorRel, Comparison) &&
          (rel[ancestorRel.Length] == Path.DirectorySeparatorChar || rel[ancestorRel.Length] == Path.AltDirectorySeparatorChar));
 
+    /// <summary>
+    /// The path of <paramref name="fullPath"/> relative to <paramref name="root"/>, if it lies strictly inside it.
+    /// Only a ".." segment means outside: names that merely start with dots (e.g. "..notes.txt") are inside.
+    /// </summary>
+    public static bool TryGetRelative(string root, string fullPath, out string relative)
+    {
+        relative = Path.GetRelativePath(root, fullPath);
+        if (relative == "." || Path.IsPathRooted(relative)) return false;
+        var firstSegment = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+        return firstSegment != "..";
+    }
+
     private static string WithTrailingSeparator(string p) =>
         p.EndsWith(Path.DirectorySeparatorChar) ? p : p + Path.DirectorySeparatorChar;
 }

@@ -9,7 +9,8 @@ internal static class Theme
     {
         try
         {
-            return SettingsStore.Load(SettingsStore.DefaultPath).Theme;
+            // Runs before TrayContext migrates settings from the legacy location.
+            return SettingsStore.Load(SettingsStore.ExistingPath(SettingsStore.DefaultPath, SettingsStore.LegacyPath)).Theme;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
